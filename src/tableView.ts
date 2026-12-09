@@ -23,6 +23,15 @@ const RESERVE = 300;
  */
 export type Save = (pane: string, lines: string[]) => string | undefined;
 
+/** Which of a pane's [fields] are of type amount (from the specification). */
+export type Amounts = (pane: string, fields: string[]) => string[];
+
+/** The note naming a pane's amount fields, or undefined when it shows none. */
+export function amountsNote(amounts: Amounts | undefined, pane: string, fields: string[]): string | undefined {
+  const a = amounts?.(pane, fields) ?? [];
+  return a.length > 0 ? `amounts in hundredths (250000 = 2,500.00): ${a.join(", ")}` : undefined;
+}
+
 /** Lines within a character budget; [force] writes past it, for the closing notes. */
 class Output {
   private sb = "";
@@ -65,7 +74,7 @@ function takeWhileCount<T>(items: T[], fits: (t: T) => boolean): number {
  * search) asked for: a page that is full may have more rows after it. A pane that does not fit
  * whole goes to [save].
  */
-export function render(body: Json | undefined, header: string[], max: number, pageLimit?: number, save?: Save): string | undefined {
+export function render(body: Json | undefined, header: string[], max: number, pageLimit?: number, save?: Save, amounts?: Amounts): string | undefined {
   if (!isObject(body)) return undefined;
   const panes = obj(body, "panes");
   if (!panes) return undefined;
@@ -83,8 +92,8 @@ export function render(body: Json | undefined, header: string[], max: number, pa
       skipped.push(`${name} (${records(p).length} rows${saved !== undefined ? `, in full: ${saved}` : ""})`);
       continue;
     }
-    if (name === "card") card(p, out, save);
-    else table(name, p, out, pageLimit, save);
+    if (name === "card") card(p, out, save, amounts);
+    else table(name, p, out, pageLimit, save, amounts);
   }
   if (skipped.length > 0) {
     out.force(
@@ -102,7 +111,7 @@ function cardLines(pane: JsonObject): string[] {
   return ["field\tvalue", ...Object.entries(data).map(([field, value]) => `${field}\t${cell(value)}`)];
 }
 
-function card(pane: JsonObject, out: Output, save?: Save): void {
+function card(pane: JsonObject, out: Output, save?: Save, amounts?: Amounts): void {
   const rec = records(pane)[0] as JsonObject | undefined;
   out.line("");
   out.line("## card" + (rec === undefined ? " — no record" : ""));
@@ -111,6 +120,8 @@ function card(pane: JsonObject, out: Output, save?: Save): void {
   if (rec === undefined) return;
   const recordLinks = linkNames(rec.links);
   if (recordLinks.length > 0) out.line(`record links: ${recordLinks.join(", ")}`);
+  const note = amountsNote(amounts, "card", Object.keys(obj(rec, "data") ?? {}));
+  if (note !== undefined) out.line(note);
   const lines = cardLines(pane).slice(1);
   const shown = takeWhileCount(lines, out.line);
   if (shown < lines.length) {
@@ -164,7 +175,7 @@ function tableLines(pane: JsonObject): { lines: string[]; sameLinks: string[] | 
   return { lines: [header, ...rows], sameLinks: sameLinks ? (rowLinks[0] ?? []) : undefined };
 }
 
-function table(name: string, pane: JsonObject, out: Output, pageLimit: number | undefined, save?: Save): void {
+function table(name: string, pane: JsonObject, out: Output, pageLimit: number | undefined, save?: Save, amounts?: Amounts): void {
   const recs = records(pane);
   const meta = obj(pane, "meta");
   const offset = intOf(meta?.rowOffset) ?? 0;
@@ -183,6 +194,8 @@ function table(name: string, pane: JsonObject, out: Output, pageLimit: number | 
   const all = t.lines.length - 1;
   if (isTree(pane)) out.line("tree: row is a dot index (0.2 = third child of row 0), children follow their parent");
   if (t.sameLinks && t.sameLinks.length > 0) out.line(`every row's links: ${t.sameLinks.join(", ")}`);
+  const note = amountsNote(amounts, name, t.lines[0].split("\t").slice(1));
+  if (note !== undefined) out.line(note);
   out.line(t.lines[0]);
   const shown = takeWhileCount(t.lines.slice(1), out.line);
   const rowOf = (line: string) => line.split("\t")[0];

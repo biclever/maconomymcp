@@ -56,7 +56,22 @@ function filesInstructions(dir: string | undefined): string {
   );
 }
 
+/**
+ * The server instructions. Not every client passes them to the model, so they only point to the
+ * guide, which sign_in returns: a tool result reaches the model on every client.
+ */
 export function instructions(session: Session): string {
+  return (
+    "Generic access to Deltek Maconomy through its Containers REST API.\n\n" +
+    "Call sign_in before any other Maconomy tool: it signs in and returns how to use this server — " +
+    "the tools, how results are written, and this installation's own instructions. maconomy_guide " +
+    "returns the same text again without signing in." +
+    (session.config.analystbox !== undefined ? "\n\n" + ANALYSTBOX_INSTRUCTIONS : "")
+  );
+}
+
+/** How to use this server, with the installation's instructions: returned by sign_in and maconomy_guide. */
+export function guide(session: Session): string {
   const config = session.config;
   // The setting's file is the user's to make; the one in the server's own folder is created here.
   const file = config.instructionsFile ?? join(HOME_DIR, InstallationInstructions.FILE);
@@ -90,9 +105,11 @@ record tools; the card as "field<TAB>value" lines. Tab, line break and backslash
 value are written \\t, \\n and \\\\. Links are listed by name only; "action:<name>" entries
 are the actions maconomy_run_action can run on that record or pane now. A result too
 long for one response stops after a whole row and says where to go on (next: offset=…).
+Between a pane's "## <pane>" heading and its data come notes, "<what>: <list>" lines.
 Fields of type amount are in hundredths of the currency unit, read and written (250000 is
-2,500.00); real fields — hours, quantities, percentages — are as they are. This server
-converts neither.
+2,500.00), in restrictions too; real fields — hours, quantities, percentages — are as they
+are. This server converts neither; a pane's note "amounts in hundredths" names its amount
+fields. Show the user amounts in currency units.
 Most find_* containers are closed to the REST API by default (403): filter the main
 container instead (jobs, employees, tasklists, entities, locations, …). An empty foreign-key
 search can have the same cause.
@@ -226,10 +243,25 @@ export function buildTools(session: Session): Tool[] {
    * cut at whole rows; [pageLimit] is the limit of a paged call. Otherwise JSON with links reduced
    * to their names, or with [raw] in full; long JSON is cut at the response limit.
    */
-  const render = (
+  /**
+   * Which fields of [body] are amounts, from its container's specification (cached per session);
+   * the container is the body's, else [instance]'s. Undefined when it can't be told.
+   */
+  const amounts = async (body: Json | undefined, instance: string | undefined): Promise<TableView.Amounts | undefined> => {
+    try {
+      const client = await session.client();
+      const container = content(obj(body, "meta")?.containerName) ?? (instance !== undefined ? client.openInstances().get(instance) : undefined);
+      if (container === undefined) return undefined;
+      return SpecificationView.amountFields(await client.specificationJson(container));
+    } catch {
+      return undefined;
+    }
+  };
+
+  const render = async (
     response: MaconomyResponse,
-    o: { raw?: boolean; extra?: Record<string, string>; compact?: boolean; pageLimit?: number } = {},
-  ): string => {
+    o: { raw?: boolean; extra?: Record<string, string>; compact?: boolean; pageLimit?: number; instance?: string } = {},
+  ): Promise<string> => {
     const raw = o.raw ?? false;
     const extra = o.extra ?? {};
     if ((o.compact ?? true) && !raw) {
@@ -240,7 +272,9 @@ export function buildTools(session: Session): Tool[] {
         ...response.notifications.map((n) => `notification: ${n}`),
         ...response.files.map((f) => `file: ${f.url}` + (f.type !== undefined ? ` (${f.type})` : "")),
       ];
-      const t = TableView.render(response.body, header, max, o.pageLimit, saver(response.body));
+      const hasPanes = obj(response.body, "panes") !== undefined;
+      const a = hasPanes ? await amounts(response.body, o.instance) : undefined;
+      const t = TableView.render(response.body, header, max, o.pageLimit, saver(response.body), a);
       if (t !== undefined) return t;
     }
     const payload: JsonObject = { ...extra, status: response.status };
@@ -302,7 +336,28 @@ export function buildTools(session: Session): Tool[] {
   };
 
   const tools: Tool[] = [
-    session.signIn.signInTool(() => session.label()),
+    session.signIn.signInTool(() => session.label(), {
+      pending: () => !session.guideDelivered,
+      run: async (retry) => {
+        await session.connect(retry);
+        const first = !session.guideDelivered;
+        session.guideDelivered = true;
+        const signedIn = `Signed in to ${session.label()}.`;
+        return first ? `${signedIn}\n\n${guide(session)}` : `${signedIn} How to use this server: maconomy_guide.`;
+      },
+    }),
+    tool(
+      "maconomy_guide",
+      "Returns how to use this server: the tools, how results are written, and this installation's own " +
+        "instructions. sign_in returns it too; call this to read it again, e.g. when it is no longer in the " +
+        "conversation. Does not sign in.",
+      async () => {
+        session.guideDelivered = true;
+        return guide(session);
+      },
+      undefined,
+      Annotations.readOnlyLocal,
+    ),
     session.signIn.signOutTool(() => session.signOut()),
     session.signIn.whoamiTool(
       "the system and user, whether changes are allowed, and from the user's Maconomy environment their name, employee number, " +
@@ -388,7 +443,7 @@ export function buildTools(session: Session): Tool[] {
       async (args) => {
         const container = args.requireString("container");
         const [id, response] = await (await session.client()).openInstance(container, args.obj("panes"));
-        return render(response, { extra: { instance_id: id, container } });
+        return render(response, { extra: { instance_id: id, container }, instance: id });
       },
       schema((s) => {
         s.string("container", "Container name.", true);
@@ -415,7 +470,7 @@ export function buildTools(session: Session): Tool[] {
           }
         }
         const response = await (await session.client()).loadData(args.requireString("instance_id"), key);
-        return response.status === 204 ? noRecord(key) : render(response, { compact: compactOf(args) });
+        return response.status === 204 ? noRecord(key) : render(response, { compact: compactOf(args), instance: args.string("instance_id") });
       },
       schema((s) => {
         s.string("instance_id", "From maconomy_open_instance.", true);
@@ -432,7 +487,9 @@ export function buildTools(session: Session): Tool[] {
       "maconomy_init_record",
       "Returns the default values Maconomy proposes for a new record in a pane. Saves nothing.",
       async (args) =>
-        render(await (await session.client()).initRecord(args.requireString("instance_id"), args.requireString("pane"), args.string("row"))),
+        render(await (await session.client()).initRecord(args.requireString("instance_id"), args.requireString("pane"), args.string("row")), {
+          instance: args.string("instance_id"),
+        }),
       schema((s) => {
         s.string("instance_id", "From maconomy_open_instance.", true);
         s.string("pane", '"card", "table" or another pane name.', true);
@@ -452,6 +509,7 @@ export function buildTools(session: Session): Tool[] {
             args.string("row"),
             args.strings("accept_warnings"),
           ),
+          { instance: args.string("instance_id") },
         ),
       schema((s) => {
         s.string("instance_id", "From maconomy_open_instance.", true);
@@ -479,6 +537,7 @@ export function buildTools(session: Session): Tool[] {
             requireData(args),
             args.strings("accept_warnings"),
           ),
+          { instance: args.string("instance_id") },
         ),
       schema((s) => {
         s.string("instance_id", "From maconomy_open_instance.", true);
@@ -496,6 +555,7 @@ export function buildTools(session: Session): Tool[] {
       async (args) =>
         render(
           await (await session.client()).deleteRecord(args.requireString("instance_id"), args.requireString("pane"), requireRow(args), args.strings("accept_warnings")),
+          { instance: args.string("instance_id") },
         ),
       schema((s) => {
         s.string("instance_id", "From maconomy_open_instance.", true);
@@ -524,6 +584,7 @@ export function buildTools(session: Session): Tool[] {
             args.strings("accept_warnings"),
             await fileDrops(client, args.strings("files")),
           ),
+          { instance: args.string("instance_id") },
         );
       },
       schema((s) => {
@@ -563,7 +624,7 @@ export function buildTools(session: Session): Tool[] {
           args.strings("fields"),
           limit,
         );
-        return render(response, { compact: compactOf(args), pageLimit: limit }) + (recordCount(response.body) === 0 ? `\n${EMPTY_SEARCH}` : "");
+        return (await render(response, { compact: compactOf(args), pageLimit: limit, instance })) + (recordCount(response.body) === 0 ? `\n${EMPTY_SEARCH}` : "");
       },
       schema((s) => {
         s.string("container", "Container whose pane has the foreign key. Not needed with instance_id.");

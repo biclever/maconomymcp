@@ -292,3 +292,16 @@ function linkNames(links: Json | undefined): string[] {
   if (isArray(links)) return links.map((l) => text(l, "rel")).filter((x): x is string => x !== undefined).sort();
   return [];
 }
+
+/**
+ * Which of a pane's fields are of type amount in [spec]: a field is looked up in the pane of the
+ * same name, else in any pane that has it (a filter or search result may come from a pane the specification
+ * names differently).
+ */
+export function amountFields(spec: JsonObject): (pane: string, fields: string[]) => string[] {
+  const panes = obj(spec, "panes") ?? {};
+  const typeIn = (pane: string, field: string) => text(obj(obj(panes, pane), "fields")?.[field], "type");
+  const typeOf = (pane: string, field: string) =>
+    typeIn(pane, field) ?? Object.keys(panes).map((p) => typeIn(p, field)).find((t) => t !== undefined);
+  return (pane, fields) => fields.filter((f) => typeOf(pane, f)?.toLowerCase() === "amount");
+}

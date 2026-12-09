@@ -29,8 +29,9 @@ import {
   withAllFields,
 } from "../src/maconomyClient.js";
 import * as SavedFiles from "../src/savedFiles.js";
-import { compact, isFileDropUrl, matchContainers, noRecord, recordCount, requestHeaders } from "../src/server.js";
-import { merge, simplifyEnvironment } from "../src/session.js";
+import { buildTools, compact, instructions, isFileDropUrl, matchContainers, noRecord, recordCount, requestHeaders } from "../src/server.js";
+import { SIGN_IN_FIRST, Session, merge, readConfig, simplifyEnvironment } from "../src/session.js";
+import { Args } from "../src/tools.js";
 import * as TableView from "../src/tableView.js";
 
 interface Seen {
@@ -359,6 +360,37 @@ describe("MaconomyClient", () => {
     assert.equal(lastSeen().rawPath, "/maconomy-api/containers/w_23_0");
     await c.request("GET", `http://127.0.0.1:${port}/maconomy-api/containers/w_23_0`);
     assert.equal(lastSeen().rawPath, "/maconomy-api/containers/w_23_0");
+  });
+
+  test("Maconomy tools refuse until sign_in, which signs in and returns the guide", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "guide-"));
+    const vars: Record<string, string> = {
+      MACONOMY_URL: `http://127.0.0.1:${port}`,
+      MACONOMY_SHORTNAME: "w_23_0",
+      MACONOMY_USERNAME: "user",
+      MACONOMY_PASSWORD: "pw",
+      MACONOMY_INSTRUCTIONS_FILE: join(dir, "INSTRUCTIONS.md"),
+    };
+    const env = (k: string) => vars[k];
+    const session = new Session(readConfig(env), () => new NodeHttpTransport(), { env, openBrowser: () => {}, rememberFile: join(dir, "signin.json") });
+    const tools = Object.fromEntries(buildTools(session).map((t) => [t.name, t]));
+    await assert.rejects(tools.maconomy_filter.handler(new Args({ container: "jobs" })), { message: SIGN_IN_FIRST });
+    assert.equal(seen.length, 0, "nothing was sent before sign_in");
+
+    const first = await tools.sign_in.handler(new Args({}));
+    assert.match(first, /^Signed in to user @ w_23_0/);
+    assert.match(first, /Typical flow/);
+    assert.match(first, /amounts in hundredths/);
+    assert.doesNotMatch(instructions(session), /Typical flow/);
+    assert.match(instructions(session), /Call sign_in before any other Maconomy tool/);
+
+    await tools.maconomy_filter.handler(new Args({ container: "jobs" }));
+    assert.equal(lastSeen().rawPath, "/maconomy-api/containers/w_23_0/jobs/filter");
+    // Signed in and the guide delivered: sign_in is for switching again, it doesn't repeat the guide.
+    const again = new Session(readConfig(env), () => new NodeHttpTransport(), { env, openBrowser: () => {}, rememberFile: join(dir, "signin.json") });
+    const againTools = Object.fromEntries(buildTools(again).map((t) => [t.name, t]));
+    assert.match(await againTools.maconomy_guide.handler(new Args({})), /Typical flow/);
+    assert.equal(await againTools.sign_in.handler(new Args({})), "Signed in to user @ w_23_0 on http://127.0.0.1:" + port + "/maconomy-api. How to use this server: maconomy_guide.");
   });
 
   test("normalizes the REST root", () => {

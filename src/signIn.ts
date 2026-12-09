@@ -72,6 +72,14 @@ export const NoSecretStore: SecretStore = {
   delete: () => {},
 };
 
+/** What the first sign_in of a server run does instead of opening the page. */
+export interface FirstSignIn {
+  /** True until the text was handed out. */
+  pending(): boolean;
+  /** Signs in when needed ([retry]: what to do after signing in on the page) and returns the text. */
+  run(retry: string): Promise<string>;
+}
+
 export interface SignInOptions {
   /** Shown on the page, e.g. "Maconomy MCP". */
   productName: string;
@@ -151,7 +159,7 @@ export class SignIn {
    * [SignInRequired] with the link for the LLM to show — blocking for minutes would trip the
    * client's tool-call timeout.
    */
-  async connect(): Promise<void> {
+  async connect(retry = "then call the tool again."): Promise<void> {
     const fromEnv = this.envValues();
     if (fromEnv && !this.pageOnly) {
       await this.logon(fromEnv);
@@ -175,8 +183,7 @@ export class SignIn {
     if (url === undefined) return;
     throw new SignInRequired(
       `Sign-in required. A ${this.systemName} sign-in page was opened in the user's browser: ` +
-        `${url} — ask the user to sign in there (the link works only on this computer), ` +
-        "then call the tool again.",
+        `${url} — ask the user to sign in there (the link works only on this computer), ` + retry,
     );
   }
 
@@ -255,22 +262,42 @@ export class SignIn {
   /** The sign-in paragraph for the server instructions. */
   instructions(): string {
     return (
-      'Tools sign in on their own. If a tool returns "Sign-in required", show the user the\n' +
-      "sign-in link from the message, wait until they say they have signed in, then call the\n" +
-      `tool again. When the user asks to sign in, or to switch to another ${this.systemName} system or\n` +
-      "user, call sign_in. whoami tells who is signed in."
+      'If a tool returns "Sign-in required", show the user the sign-in link from the message,\n' +
+      "wait until they say they have signed in, then do what the message says. When the user\n" +
+      `asks to sign in again, or to switch to another ${this.systemName} system or user, call sign_in.\n` +
+      "whoami tells who is signed in."
     );
   }
 
-  /** `sign_in`: always the sign-in page (see [openSignInPage]). [current] labels the session, or undefined. */
-  signInTool(current: () => string | undefined) {
+  /**
+   * `sign_in`. With [first]: while not signed in, or while [first] is pending, it signs in like
+   * any tool (configured credentials, else the page) and returns [first]'s text; after that, and
+   * without [first], it always opens the sign-in page (see [openSignInPage]). [current] labels the
+   * session, or undefined.
+   */
+  signInTool(current: () => string | undefined, first?: FirstSignIn) {
+    const description =
+      first !== undefined
+        ? `Signs in to ${this.systemName} and returns how to use this server: call it before any other ` +
+          `${this.systemName} tool. The first call signs in with the configured credentials, when set, ` +
+          "else on a sign-in page in the user's browser. Once signed in, a call opens the sign-in page " +
+          "even so — then use it only when the user asks to sign in again, or to switch to another " +
+          "system or user. The current session stays until the new sign-in succeeds."
+        : `Opens the ${this.systemName} sign-in page in the user's browser, even when already ` +
+          "signed in — use it only when the user asks to sign in, or to switch to another system " +
+          "or user. Other tools sign in on their own when needed. The current session stays " +
+          "until the new sign-in succeeds.";
     return tool(
       "sign_in",
-      `Opens the ${this.systemName} sign-in page in the user's browser, even when already ` +
-        "signed in — use it only when the user asks to sign in, or to switch to another system " +
-        "or user. Other tools sign in on their own when needed. The current session stays " +
-        "until the new sign-in succeeds.",
+      description,
       async () => {
+        if (first !== undefined && (current() === undefined || first.pending())) {
+          return first.run(
+            first.pending()
+              ? "then call sign_in again: it returns how to use this server."
+              : "then carry on with the task; don't call sign_in again, it would open a new page.",
+          );
+        }
         await this.openSignInPage();
         const c = current();
         return "Signed in" + (c !== undefined ? ` to ${c}` : "") + ".";
@@ -286,8 +313,7 @@ export class SignIn {
       "whoami",
       `Tells who is signed in to ${this.systemName}: ${contents}. Use it when the user asks ` +
         'which system or user is connected, or refers to themselves ("my …") and you need ' +
-        "their identity. It signs in first when needed, like any tool; there is no need to " +
-        "call it before other tools.",
+        "their identity.",
       describe,
     );
   }

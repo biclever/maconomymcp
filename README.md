@@ -24,7 +24,7 @@ file) and point the client at `server/index.js`:
     "maconomy": {
       "command": "node",
       "args": ["C:\\Tools\\maconomymcp\\server\\index.js"],
-      "env": { "MACONOMY_URL": "https://maconomy.example.com/maconomy-api", "MACONOMY_SHORTNAME": "PROD" }
+      "env": { "MACONOMY_URL": "https://maconomy.example.com", "MACONOMY_SHORTNAME": "PROD" }
     }
   }
 }
@@ -50,7 +50,8 @@ The settings below are environment variables there.
 | `maconomy_search_foreign_key` | values a foreign-key field may take, e.g. a job's tasks — follows the key's search link in the specification |
 | `maconomy_list_open_instances` | instances this server holds |
 | `maconomy_request` | any other REST call — the fallback. `headers` sets `Accept`, `Accept-Language` or `Maconomy-File-Callback`; a response that is not data (e.g. a specification) comes back as JSON |
-| `sign_in` / `sign_out` / `whoami` | sign in (or switch system/user), sign out, who is signed in |
+| `sign_in` / `sign_out` / `whoami` | sign in and get the guide — required before any other Maconomy tool; later calls open the sign-in page to switch system or user. Sign out, who is signed in |
+| `maconomy_guide` | the guide again, without signing in: how to use the tools, how results are written, and your [instructions](#instructions) |
 | `analystbox_ask` / `analystbox_feedback` | *(only with the AnalystBox URL and key)* ask the analystbox knowledge agent a question about Maconomy (in threads; one credit per answer), and say how an answer held up — analystbox's own tools, called through this server, so no second MCP server is needed |
 
 Records come back as TSV tables (`TableView`): field names once, one line per record, a `row`
@@ -73,7 +74,8 @@ field it concerns.
 
 ## Sign in
 
-On the first tool call after every start the server opens a sign-in page in your browser: system
+The assistant signs in first (`sign_in`), after every start; it gets the guide with it. Unless
+the settings hold everything, the server opens a sign-in page in your browser: system
 URL, shortname, user name and password — and, when changes can be allowed ("Read-only" off),
 whether this session may change data. The page remembers the URL, shortname and user name (never
 the password) in `~/.maconomymcp/signin.json`.
@@ -91,7 +93,7 @@ alone (all four set, no page), "Read-only" off allows changes.
 
 | Setting (Claude Desktop) | Variable | Meaning |
 |---|---|---|
-| System URL | `MACONOMY_URL` | REST root, e.g. `https://host/maconomy-api` (a bare `https://host` is completed) |
+| System URL | `MACONOMY_URL` | server address, e.g. `https://host`; `/maconomy-api` is added when missing |
 | Shortname | `MACONOMY_SHORTNAME` | system shortname in `/maconomy-api/containers/<shortname>/…` |
 | User name, Password | `MACONOMY_USERNAME`, `MACONOMY_PASSWORD` | credentials |
 | Read-only | `MACONOMY_READ_ONLY` | on / `true` (default) refuses every change; off / `false` allows them — which also needs "Allow changes to data" ticked on the sign-in page |
@@ -113,7 +115,7 @@ Changes (create, update, delete, actions, uploads, a changing `maconomy_request`
 2. "Allow changes to data" ticked on the sign-in page (not asked when the settings sign in without
    the page).
 
-Otherwise the server is read-only; the server instructions and every refused change say why and
+Otherwise the server is read-only; the guide and every refused change say why and
 what to do.
 
 ## Instructions
@@ -124,8 +126,11 @@ installation. It is `INSTRUCTIONS.md` in the folder `.maconomymcp` in your home 
 "Instructions file" setting names. The server creates `~/.maconomymcp/INSTRUCTIONS.md` on its
 first start, with the default text inside a comment; a new version never replaces it.
 
-The server sends the file's text to the assistant at startup, as part of the server
-instructions, so restart Claude (or turn the extension off and on) after a change. Text inside
+The file's text is part of the guide the assistant gets when it signs in (`sign_in`) or calls
+`maconomy_guide`, read anew each time: a change applies from the next sign-in or new conversation.
+The guide comes as a tool result, not only as server instructions, because not every client
+passes server instructions on to the model; until the assistant has it, every Maconomy tool
+refuses with "Call sign_in first". Text inside
 `<!-- comments -->` is not sent. While the file has no text outside comments, the built-in
 default applies — not "no instructions" — and a new version may bring a newer default. The
 server never changes the file once it exists: when the assistant learns something worth keeping,
@@ -133,7 +138,8 @@ it offers you a note to add to it.
 
 The default text:
 
-- before any change, tell the user what is going to change and get their confirmation;
+- before changing data, tell the user what the task will change and get their confirmation once, then
+  carry it out without asking again for each step;
 - for questions about how Maconomy works, ask analystbox when it is connected.
 
 Examples of what to put there:

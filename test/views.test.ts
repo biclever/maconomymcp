@@ -242,6 +242,29 @@ describe("TableView", () => {
     assert.equal(TableView.cell(new LosslessNumber("0.5E-1")), "0.05");
   });
 
+  test("a pane's amount fields are named in a note before its data", () => {
+    const spec = parseJson(
+      '{"panes":{"card":{"fields":{"jobnumber":{"type":"string"},"budget":{"type":"amount"}}},' +
+        '"table":{"fields":{"hours":{"type":"real"},"price":{"type":"amount"}}}}}',
+    ) as JsonObject;
+    const amounts = SpecificationView.amountFields(spec);
+    const body = parseJson(
+      '{"panes":{"card":{"records":[{"data":{"jobnumber":"1","budget":250000}}]},' +
+        '"table":{"records":[{"data":{"hours":1.5,"price":50700}}]},' +
+        '"filter":{"records":[{"data":{"jobnumber":"1","budget":100}}]},' +
+        '"other":{"records":[{"data":{"hours":2}}]}}}',
+    );
+    const text = TableView.render(body, [], 60_000, undefined, undefined, amounts)!;
+    const note = "amounts in hundredths (250000 = 2,500.00): ";
+    assert.ok(text.includes(`## card\n${note}budget\njobnumber\t1`), text);
+    assert.ok(text.includes(`${note}price\nrow\thours\tprice\n0\t1.5\t50700`), text);
+    // A pane the specification doesn't have: the field's type from any pane.
+    assert.ok(text.includes(`${note}budget\nrow\tjobnumber\tbudget`), text);
+    // No amount shown, no note.
+    assert.ok(/## other — row 0\nrow\thours\n/.test(text), text);
+    assert.equal(TableView.render(body, [], 60_000)!.includes(note), false);
+  });
+
   test("a body without panes is left to JSON", () => {
     assert.equal(TableView.render(parseJson('{"containerNames":["a"]}'), [], 60_000), undefined);
     assert.equal(TableView.render("text", [], 60_000), undefined);
@@ -257,6 +280,6 @@ describe("instructions", () => {
   });
 
   test("the default instructions ask for confirmation before a change", () => {
-    assert.ok(DEFAULT_INSTRUCTIONS_TEXT.includes("get their confirmation"));
+    assert.ok(DEFAULT_INSTRUCTIONS_TEXT.includes("get their confirmation once"));
   });
 });

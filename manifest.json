@@ -6,7 +6,7 @@
   "version": "0.0.0",
   "description": "Read and, when you allow it, change Deltek Maconomy data through the Containers REST API.",
   "long_description": "Gives Claude generic access to Deltek Maconomy: any container, read and write. Read-only unless you turn it off here and tick \"Allow changes to data\" when you sign in. Leave the sign-in settings empty to sign in on a page in your browser at every start. Nothing but the calls to Maconomy, and to analystbox when you set it up, leaves your computer.",
-  "author": { "name": "BIClever" },
+  "author": { "name": "Dmytro Bukhantsov" },
   "server": {
     "type": "node",
     "entry_point": "server/index.js",
@@ -33,7 +33,7 @@
     "url": {
       "type": "string",
       "title": "System URL",
-      "description": "The REST root, e.g. https://maconomy.example.com/maconomy-api. Leave empty to enter it on the sign-in page.",
+      "description": "The server address, e.g. https://maconomy.example.com (/maconomy-api is added when missing). Leave empty to enter it on the sign-in page.",
       "required": false
     },
     "shortname": {

@@ -44,6 +44,18 @@ Claude Code's `.mcp.json`. `LOG_LEVEL=debug` logs failed calls to stderr (withou
   Claude Desktop replaces that on update. The server creates the home one when missing, with the
   default inside a comment, so the built-in default stays in effect until the user writes their
   own; it never changes an existing file.
+- **The guide is a tool result.** Some clients (e.g. a claude.ai session reaching the server
+  through the link to the user's computer) don't pass server instructions to the model. So the
+  server instructions only say "call sign_in first"; `guide()` in `src/server.ts` — the old
+  instructions plus the instructions file — is what `sign_in` returns on its first call of a run,
+  and `maconomy_guide` on any. Until one of them ran, `Session.client()` refuses every Maconomy
+  tool with `SIGN_IN_FIRST`; analystbox's tools are not gated. Once signed in with the guide
+  delivered, `sign_in` opens the page as before (switch system or user).
+- **Amounts stay in hundredths**, as the API sends and takes them — no conversion, so restrictions,
+  `maconomy_request` and analystbox's knowledge base all mean the same unit. Instead, a pane's
+  `amounts in hundredths (…): <fields>` note, before its data, names the fields of type `amount`,
+  from the container's specification (cached; a filter on a container not yet described fetches it
+  once).
 - **Unreplaced placeholders**: an optional extension setting left empty may arrive as
   `${user_config.x}`; `src/env.ts` treats that as unset.
 - Errors are classes (`ArgumentError`, `MaconomyError`, `ReadOnlyError`, `SignInRequired`); the

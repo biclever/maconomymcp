@@ -41,6 +41,11 @@ const CHANGES = "changes";
 /** The server's own folder in the user's home: the remembered sign-in, the instructions file. */
 export const HOME_DIR = join(homedir(), ".maconomymcp");
 
+/** The refusal of every Maconomy tool before sign_in: the guide comes with sign_in. */
+export const SIGN_IN_FIRST =
+  "Call sign_in first: it signs in to Maconomy and returns how to use this server (or read it with " +
+  "maconomy_guide). Then repeat this call.";
+
 export const SIGN_IN_READ_ONLY_HINT =
   "The user did not allow changes when signing in. To allow them, " +
   'call sign_in and ask the user to tick "Allow changes to data" on the sign-in page.';
@@ -104,6 +109,11 @@ export function readConfig(env: Env = processEnv): Config {
 export class Session {
   readonly signIn: SignIn;
   private current: MaconomyClient | undefined;
+  /**
+   * Set once the guide was handed out (sign_in or maconomy_guide). Until then every Maconomy tool
+   * refuses: server instructions don't reach every client, a tool result does.
+   */
+  guideDelivered = false;
   private transport: HttpTransport | undefined;
 
   constructor(
@@ -117,8 +127,8 @@ export class Session {
         label: "System URL",
         envVar: "MACONOMY_URL",
         type: "url",
-        hint: "The REST root, e.g. https://maconomy.example.com/maconomy-api",
-        placeholder: "https://host/maconomy-api",
+        hint: "The server address, e.g. https://maconomy.example.com (/maconomy-api is added when missing)",
+        placeholder: "https://host",
         normalize: normalizeUrl,
       },
       {
@@ -182,10 +192,16 @@ export class Session {
     log.info(`Signed in: ${c.label}, ${c.readOnly ? "read-only" : "changes allowed"}`);
   }
 
-  /** The signed-in client; signs in first when needed (see [SignIn.connect]). */
+  /** The signed-in client; signs in first when needed. Refuses until the guide was delivered. */
   async client(): Promise<MaconomyClient> {
+    if (!this.guideDelivered) throw new Error(SIGN_IN_FIRST);
+    return this.connect();
+  }
+
+  /** The signed-in client; signs in first when needed (see [SignIn.connect]). For sign_in. */
+  async connect(retry?: string): Promise<MaconomyClient> {
     if (this.current) return this.current;
-    await this.signIn.connect();
+    await this.signIn.connect(retry);
     if (!this.current) throw new Error("Not signed in");
     return this.current;
   }

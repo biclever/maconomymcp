@@ -1,6 +1,6 @@
 {
   "name": "maconomymcp",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Maconomy MCP: read and change Deltek Maconomy data through the Containers REST API",
   "private": true,
   "type": "module",
