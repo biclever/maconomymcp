@@ -175,3 +175,17 @@ What limits the assistant, and what does not:
 The server speaks version 5.0 of the Containers REST API by default; `MACONOMY_API_VERSION`
 sets another one, and the server follows the differences between versions (from 6.0 and from
 8.0) itself.
+
+## Disclaimer
+
+This software is provided "as is", without warranty of any kind, express or implied, including
+fitness for a particular purpose. You use it at your own risk. In no event shall the authors be
+liable for any claim, damages or other liability — including lost, changed or wrongly posted
+data — arising from its use.
+
+The assistant can make mistakes, and changes made through Maconomy's API, such as approvals or
+postings, may not be reversible. Until it has been tried on your installation, use it on a test
+system only; give the Maconomy user only the rights the work needs, and review changes before you
+allow them.
+
+Not affiliated with or endorsed by Deltek. Deltek and Maconomy are trademarks of Deltek, Inc.
