@@ -153,9 +153,6 @@ Two things the file cannot change: with "Read-only" on the
 server refuses every change, and a warning Maconomy raises always stops a change until the
 user accepts it.
 
-Nothing but the calls to Maconomy leaves the machine through this server — and, when analystbox is
-set up, the questions and feedback sent to it.
-
 ## Security
 
 What limits the assistant, and what does not:
@@ -177,8 +174,9 @@ What limits the assistant, and what does not:
 - **The audit log is plain text**: every call's arguments and the start of each result — business
   data. Only arguments named like a password or token are masked. Keep the folder where only you
   can read it.
-- **analystbox**: the questions go to the analystbox service. "No customer names or data" is an
-  instruction to the assistant, not a filter.
+- **What leaves your computer** through this server: the calls to the Maconomy system you signed
+  in to and, when analystbox is set up, the questions and feedback sent to the analystbox service.
+  "No customer names or data" in those questions is an instruction to the assistant, not a filter.
 
 ## Maconomy versions
 
