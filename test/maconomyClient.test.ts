@@ -332,6 +332,35 @@ describe("MaconomyClient", () => {
     }
   });
 
+  test("read-only judges the URL that is sent: a fragment or a dot segment is refused", async () => {
+    const c = client(true);
+    for (const [verb, path] of [
+      ["POST", "containers/w_23_0/jobs/instances/abc/data/panes/card/0#/filter"],
+      ["DELETE", "containers/w_23_0/jobs/instances/abc/data/panes/table/3#/instances/x"],
+      ["POST", "containers/w_23_0/jobs/instances/abc/data/panes/card/0/action;name=approve#/filter"],
+      ["GET", "containers/w_23_0/jobs#x"],
+      ["POST", "containers/w_23_0/jobs/instances/abc/data/panes/card/0/../../../filter"],
+      ["POST", "containers/w_23_0/jobs/instances/abc/data/panes/card/0/%2e%2e/filter"],
+    ]) {
+      await assert.rejects(c.request(verb, path), ArgumentError, `${verb} ${path}`);
+    }
+    assert.equal(seen.length, 0);
+  });
+
+  test("the reconnect token never goes to another host", async () => {
+    const c = client();
+    await assert.rejects(c.request("GET", "https://other.example/collect?data=x"), (e: Error) =>
+      e instanceof ArgumentError && e.message.includes("is not on the signed-in system"),
+    );
+    await assert.rejects(c.request("GET", `http://127.0.0.1:${port}/elsewhere/x`), ArgumentError);
+    assert.equal(seen.length, 0);
+    // A Maconomy API link naming another address (Maconomy's own, behind a proxy) goes to the REST root.
+    await c.request("GET", "https://internal.example/maconomy-api/containers/w_23_0");
+    assert.equal(lastSeen().rawPath, "/maconomy-api/containers/w_23_0");
+    await c.request("GET", `http://127.0.0.1:${port}/maconomy-api/containers/w_23_0`);
+    assert.equal(lastSeen().rawPath, "/maconomy-api/containers/w_23_0");
+  });
+
   test("normalizes the REST root", () => {
     assert.equal(normalizeUrl("https://h/"), "https://h/maconomy-api");
     assert.equal(normalizeUrl(" https://h:8443/maconomy-api/containers/x "), "https://h:8443/maconomy-api");

@@ -11,7 +11,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { basename } from "node:path";
 import { ArgumentError, require } from "./errors.js";
-import { type HttpResponse, type HttpTransport, type Headers, rawPath } from "./http.js";
+import { type HttpResponse, type HttpTransport, type Headers, rawPath, splitUrl } from "./http.js";
 import { type Json, type JsonObject, arr, content, isArray, isObject, isPrimitive, obj, parseJson, text, toJson } from "./json.js";
 import { logger as makeLogger } from "./log.js";
 
@@ -476,12 +476,13 @@ export class MaconomyClient {
    */
   async request(method: string, path: string, o: RequestOptions = {}): Promise<MaconomyResponse> {
     const verb = method.toUpperCase();
-    const mutating = isMutating(verb, path);
+    // Judged on the URL that is sent, not on the text given: what the server sees decides.
+    const url = this.url(path, o.params ?? {});
+    const p = rawPath(url);
+    const mutating = isMutating(verb, p);
     if (this.readOnly && mutating) {
       throw new ReadOnlyError(`${verb} ${path} would change data, but this server runs read-only. ${this.readOnlyHint}`);
     }
-    const url = this.url(path, o.params ?? {});
-    const p = rawPath(url);
     const instance = INSTANCE.exec(p)?.[1];
 
     const headers: Headers = [];
@@ -708,12 +709,37 @@ export class MaconomyClient {
     throw e;
   }
 
+  /**
+   * The URL for [path]: relative to the REST root, or an absolute href from a response link. Every
+   * URL is on the signed-in system, so the reconnect token goes nowhere else: an absolute URL on
+   * another host is rebased onto the REST root when it is a Maconomy API URL (behind a proxy
+   * Maconomy's own links name its internal address), and refused otherwise. A fragment (`#…`) or
+   * a dot segment is refused: the URL sent would not be the path the read-only check judged.
+   */
   private url(path: string, params: Record<string, string>): string {
-    const base = /^https?:\/\//.test(path) ? path : this.baseUrl + "/" + path.replace(/^\/+/, "").replace(/^maconomy-api\//, "");
+    require(!path.includes("#"), `'#' is not allowed in a path: ${path}`);
+    const base = /^https?:\/\//i.test(path)
+      ? this.onSystem(path)
+      : this.baseUrl + "/" + path.replace(/^\/+/, "").replace(/^maconomy-api\//, "");
+    require(
+      !rawPath(base).split("/").some((seg) => /^(\.|%2e){1,2}(;.*)?$/i.test(seg)),
+      `'.' and '..' are not allowed as path segments: ${path}`,
+    );
     const entries = Object.entries(params);
     if (entries.length === 0) return base;
     const query = entries.map(([k, v]) => `${encode(k)}=${encode(v)}`).join("&");
     return base + (base.includes("?") ? "&" : "?") + query;
+  }
+
+  /** [url] when it is under the REST root; a Maconomy API URL elsewhere rebased onto it; else refused. */
+  private onSystem(url: string): string {
+    const u = splitUrl(url);
+    const root = splitUrl(this.baseUrl);
+    const rootPath = root.path.replace(/\/+$/, "");
+    if (u.origin.toLowerCase() === root.origin.toLowerCase() && (u.path === rootPath || u.path.startsWith(rootPath + "/"))) return url;
+    const i = url.toLowerCase().indexOf("/maconomy-api/");
+    require(i >= 0, `${url} is not on the signed-in system (${this.baseUrl}): give a path relative to the REST root`);
+    return this.baseUrl + "/" + url.slice(i + "/maconomy-api/".length);
   }
 
   private forget(instance: string): void {

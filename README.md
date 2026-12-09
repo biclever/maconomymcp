@@ -146,6 +146,30 @@ user accepts it.
 Nothing but the calls to Maconomy leaves the machine through this server — and, when analystbox is
 set up, the questions and feedback sent to it.
 
+## Security
+
+What limits the assistant, and what does not:
+
+- **Maconomy's own rights are the real limit.** The server acts as the signed-in user, on any
+  container that user can reach. Sign in as a user with only the rights the work needs —
+  a dedicated user for the assistant, not an administrator.
+- **"Read-only" is enforced by the server**: every call that would change data is refused,
+  `maconomy_request` included. Confirmation before a change is not: it is an instruction to the
+  assistant (the [instructions file](#instructions)), which the assistant may fail to follow.
+  With "Read-only" off and all four sign-in settings filled in, no page asks whether this session
+  may change data. Some actions, such as approve or post, cannot be undone in Maconomy.
+- **Text in Maconomy reaches the assistant.** A free-text field could hold instructions meant to
+  steer it. The server only sends requests to the system you signed in to, and keeps
+  "Read-only" whatever the request; your client's approval prompt is the check on the rest, so
+  don't set the tools that change data to run without asking.
+- **Use `https://`.** With an `http://` URL, or "Verify certificates" off, the password and the
+  data can be read or changed on the way.
+- **The audit log is plain text**: every call's arguments and the start of each result — business
+  data. Only arguments named like a password or token are masked. Keep the folder where only you
+  can read it.
+- **analystbox**: the questions go to the analystbox service. "No customer names or data" is an
+  instruction to the assistant, not a filter.
+
 ## Maconomy versions
 
 The server speaks version 5.0 of the Containers REST API by default; `MACONOMY_API_VERSION`
