@@ -1,0 +1,24 @@
+{
+  "name": "maconomymcp",
+  "version": "1.0.0",
+  "description": "Maconomy MCP: read and change Deltek Maconomy data through the Containers REST API",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && node scripts/build.mjs server",
+    "test": "tsc --noEmit && node scripts/build.mjs tests && node --test --test-timeout=60000 out/test/",
+    "pack": "npm run build && node scripts/pack.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "lossless-json": "^4.3.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "@types/node": "^20.19.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9.3"
+  }
+}

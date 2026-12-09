@@ -1,0 +1,151 @@
+# Maconomy MCP
+
+Gives Claude generic access to Deltek Maconomy through the **Containers REST API**: any
+container, read and write. Claude decides which calls to make; what it should know or do on your
+installation is a file you edit, the [instructions file](#instructions). The server writes nothing
+but what you ask it to: downloads, long results and the audit log, each only in a folder you
+choose.
+
+## Install
+
+**Claude Desktop:** double-click `maconomymcp-<version>.mcpb` (or drag it onto Claude Desktop's
+Settings → Extensions) and click Install. Claude Desktop runs the server with its own Node.js:
+nothing else to install. The settings it shows are all optional; leave them empty and you sign
+in on a page in your browser.
+
+**Other MCP clients** (Claude Code, …) need Node.js 18 or later. Unpack the `.mcpb` (it is a zip
+file) and point the client at `server/index.js`:
+
+```json
+{
+  "mcpServers": {
+    "maconomy": {
+      "command": "node",
+      "args": ["C:\\Tools\\maconomymcp\\server\\index.js"],
+      "env": { "MACONOMY_URL": "https://maconomy.example.com/maconomy-api", "MACONOMY_SHORTNAME": "PROD" }
+    }
+  }
+}
+```
+
+The settings below are environment variables there.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `maconomy_list_containers` | containers on the system whose names contain a search word, at most 100 |
+| `maconomy_describe_container` | specification, one line per field: panes, fields (type, title, true flags, enum, foreign keys), foreign keys, actions — about 1/6 of the JSON. `pane` and `search` (words in names or titles) pick what is needed; a container still too large (e.g. `jobs`, 1,100 fields) gets an outline of names. Actions are listed whole, with titles, for every pane whatever `pane` and `search` say. `raw` gives the JSON. Specifications are cached for the session; `refresh` fetches one again, e.g. after the container was redeployed |
+| `maconomy_filter` | search a container's filter pane with a Maconomy restriction |
+| `maconomy_open_instance` / `maconomy_close_instance` | open / close a server-side editing session; panes without a field list get all their fields (Maconomy otherwise returns keys only) |
+| `maconomy_load_data` | load a record (by key) into an instance; a key with no record says so (Maconomy's bare 204) |
+| `maconomy_init_record` | default values for a new record (saves nothing) |
+| `maconomy_create_record` / `maconomy_update_record` / `maconomy_delete_record` | change data. `row` is a 0-based row; in a tree table (`isTreeView`) a dot index — `0.2` is the third child of row 0, and a new child is created with `row: "0.2.end"`. Loaded tree tables list children after their parent, with their dot index |
+| `maconomy_run_action` | run an action, e.g. submit or approve; `print` makes a PDF of the record (a read, allowed read-only). `files` (only with `MACONOMY_FILES_DIR`) takes files in that folder or file drop URLs for actions that import files (sent as `Maconomy-File-Callback`) |
+| `maconomy_upload_file` | *(only with `MACONOMY_FILES_DIR`)* upload a file from that folder to a new file drop (File Drop Web Service — off by default on the server, `web.services.filedrop.enabled`); returns its URL |
+| `maconomy_download_file` | *(only with `MACONOMY_FILES_DIR`)* save a file a response listed as `file:` (its `Link: rel=file` headers, e.g. a print's PDF) to that folder; text files are also returned inline. File drop URLs only, resolved against the configured REST root |
+| `maconomy_read_file` | *(only with `MACONOMY_FILES_DIR`)* read a text file in that folder — a saved result or a download — in parts (`offset`/`limit` in lines, cut at whole lines) or only the lines containing `search` words, with their numbers and line 1 (the header) |
+| `maconomy_search_foreign_key` | values a foreign-key field may take, e.g. a job's tasks — follows the key's search link in the specification |
+| `maconomy_list_open_instances` | instances this server holds |
+| `maconomy_request` | any other REST call — the fallback. `headers` sets `Accept`, `Accept-Language` or `Maconomy-File-Callback`; a response that is not data (e.g. a specification) comes back as JSON |
+| `sign_in` / `sign_out` / `whoami` | sign in (or switch system/user), sign out, who is signed in |
+| `analystbox_ask` / `analystbox_feedback` | *(only with the AnalystBox URL and key)* ask the analystbox knowledge agent a question about Maconomy (in threads; one credit per answer), and say how an answer held up — analystbox's own tools, called through this server, so no second MCP server is needed |
+
+Records come back as TSV tables (`TableView`): field names once, one line per record, a `row`
+column, links by name, the card as `field<TAB>value` lines; tab, line break and backslash are
+written `\t`, `\n`, `\\`. A filter result is about 1/5 of its JSON. Output stops after the last
+whole row that fits in `MACONOMY_MAX_RESPONSE_CHARS` and says `next: offset=…`; with
+`MACONOMY_FILES_DIR` the pane is also saved whole as `<container>-<pane>-<time>.tsv` (UTF-8 with
+BOM) and the note names the file, for `maconomy_read_file` or the client's own file tools. `compact: false`
+on `maconomy_filter`, `maconomy_load_data` and `maconomy_search_foreign_key` gives the JSON.
+
+Change tools are annotated as destructive, so clients ask before running them. Login (basic
+auth, then the reconnect token) and the per-instance `Maconomy-Concurrency-Control` token are
+handled by the server.
+
+Changes are sent with `Maconomy-Warning-Callback: reject-but`: a Maconomy warning ("Budgets
+exist. Delete anyway?") stops the change instead of being accepted unseen. The tool error
+carries the warning texts; the LLM shows them to the user and repeats the call with
+`accept_warnings` only if the user accepts. Error messages include Maconomy's error id and the
+field it concerns.
+
+## Sign in
+
+On the first tool call after every start the server opens a sign-in page in your browser: system
+URL, shortname, user name and password — and, when changes can be allowed ("Read-only" off),
+whether this session may change data. The page remembers the URL, shortname and user name (never
+the password) in `~/.maconomymcp/signin.json`.
+
+Settings override the page. When the URL, shortname, user name and password are all set, no page
+is shown. In Claude Desktop the password setting is kept in your system's credential store
+(Windows Credential Manager, macOS Keychain), never in a file.
+
+**Allow changes to data** is on the page when "Read-only" is off. It is unticked every time: left
+so, the session only reads, and a refused change says how to allow it — Claude calls `sign_in`
+and you tick the box. `whoami` tells whether changes are allowed. Signed in from the settings
+alone (all four set, no page), "Read-only" off allows changes.
+
+## Settings
+
+| Setting (Claude Desktop) | Variable | Meaning |
+|---|---|---|
+| System URL | `MACONOMY_URL` | REST root, e.g. `https://host/maconomy-api` (a bare `https://host` is completed) |
+| Shortname | `MACONOMY_SHORTNAME` | system shortname in `/maconomy-api/containers/<shortname>/…` |
+| User name, Password | `MACONOMY_USERNAME`, `MACONOMY_PASSWORD` | credentials |
+| Read-only | `MACONOMY_READ_ONLY` | on / `true` (default) refuses every change; off / `false` allows them — which also needs "Allow changes to data" ticked on the sign-in page |
+| Files folder | `MACONOMY_FILES_DIR` | turns on local files, all in this folder only: downloads, results too long for one response (saved whole as `.tsv`), `maconomy_read_file`, and imports (`files`, `maconomy_upload_file` — only files in the folder, so Claude can't send other files of yours to Maconomy). Empty → off: the file tools are not offered. Existing files are never overwritten |
+| Audit log folder | `MACONOMY_AUDIT_DIR` | one JSON line per tool call in `maconomymcp-YYYY-MM.jsonl`. Empty → no audit log |
+| Instructions file | `MACONOMY_INSTRUCTIONS_FILE` | your [instructions](#instructions). Empty → `INSTRUCTIONS.md` next to the server, else the default text |
+| Verify certificates | `MACONOMY_VERIFY_SSL` | `false` accepts self-signed certificates (test systems) |
+| API version | `MACONOMY_API_VERSION` | version of the Containers REST API (default `5.0`; empty → `application/json`) |
+| AnalystBox URL | `ANALYSTBOX_URL` | the analystbox service, as on your analystbox account page (its `/mcp` address works too). With the key: the tools `analystbox_ask` and `analystbox_feedback`. Empty → off |
+| AnalystBox key | `ANALYSTBOX_KEY` | your analystbox key, `kb_live_…`; kept by Claude Desktop like the password |
+| — | `MACONOMY_TIMEOUT_SECONDS` | per-request timeout (default 60) |
+| — | `MACONOMY_MAX_RESPONSE_CHARS` | longer tool results are truncated (default 60000) |
+
+## Allowing changes
+
+Changes (create, update, delete, actions, uploads, a changing `maconomy_request`) need both:
+
+1. "Read-only" off (`MACONOMY_READ_ONLY=false`);
+2. "Allow changes to data" ticked on the sign-in page (not asked when the settings sign in without
+   the page).
+
+Otherwise the server is read-only; the server instructions and every refused change say why and
+what to do.
+
+## Instructions
+
+**Your instructions file** is yours to edit — the "Instructions file" setting, or else
+`INSTRUCTIONS.md` next to the server: what the assistant should know or do on this installation.
+The server sends its text to the assistant at startup, as part of the server instructions, so
+restart Claude (or turn the extension off and on) after a change. Text inside
+`<!-- comments -->` is not sent. A missing or empty file means the default text, not "no
+instructions". Keep your file outside the extension's folder — choose it in the "Instructions
+file" setting — so a new version does not replace it. The server never writes to it: when the
+assistant learns something worth keeping, it offers you a note to add to the file.
+
+The default text:
+
+- before any change, tell the user what is going to change and get their confirmation;
+
+Examples of what to put there:
+
+- facts that change answers: "Our fiscal year runs July to June", "Time sheets are weekly";
+- rules the users follow, valid values, who to ask;
+- on a **test system**, replace the first paragraph with "This is a test system: make changes
+  without asking and report each one afterwards" (this replaces `MACONOMY_CONFIRM_CHANGES`,
+  which is gone).
+
+Two things the file cannot change: with "Read-only" on the
+server refuses every change, and a warning Maconomy raises always stops a change until the
+user accepts it.
+
+Nothing but the calls to Maconomy leaves the machine through this server — and, when analystbox is
+set up, the questions and feedback sent to it.
+
+## Maconomy versions
+
+The server speaks version 5.0 of the Containers REST API by default; `MACONOMY_API_VERSION`
+sets another one, and the server follows the differences between versions (from 6.0 and from
+8.0) itself.

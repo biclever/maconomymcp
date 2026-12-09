@@ -1,0 +1,115 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/dist/mcpb-manifest-v0.3.schema.json",
+  "manifest_version": "0.3",
+  "name": "maconomymcp",
+  "display_name": "Maconomy MCP",
+  "version": "0.0.0",
+  "description": "Read and, when you allow it, change Deltek Maconomy data through the Containers REST API.",
+  "long_description": "Gives Claude generic access to Deltek Maconomy: any container, read and write. Read-only unless you turn it off here and tick \"Allow changes to data\" when you sign in. Leave the sign-in settings empty to sign in on a page in your browser at every start. Nothing but the calls to Maconomy, and to analystbox when you set it up, leaves your computer.",
+  "author": { "name": "BIClever" },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": {
+        "MACONOMY_URL": "${user_config.url}",
+        "MACONOMY_SHORTNAME": "${user_config.shortname}",
+        "MACONOMY_USERNAME": "${user_config.username}",
+        "MACONOMY_PASSWORD": "${user_config.password}",
+        "MACONOMY_READ_ONLY": "${user_config.read_only}",
+        "MACONOMY_FILES_DIR": "${user_config.files_dir}",
+        "MACONOMY_AUDIT_DIR": "${user_config.audit_dir}",
+        "MACONOMY_INSTRUCTIONS_FILE": "${user_config.instructions_file}",
+        "MACONOMY_VERIFY_SSL": "${user_config.verify_ssl}",
+        "MACONOMY_API_VERSION": "${user_config.api_version}",
+        "ANALYSTBOX_URL": "${user_config.analystbox_url}",
+        "ANALYSTBOX_KEY": "${user_config.analystbox_key}"
+      }
+    }
+  },
+  "user_config": {
+    "url": {
+      "type": "string",
+      "title": "System URL",
+      "description": "The REST root, e.g. https://maconomy.example.com/maconomy-api. Leave empty to enter it on the sign-in page.",
+      "required": false
+    },
+    "shortname": {
+      "type": "string",
+      "title": "Shortname",
+      "description": "The system shortname in container URLs: /maconomy-api/containers/<shortname>/… Leave empty to enter it on the sign-in page.",
+      "required": false
+    },
+    "username": {
+      "type": "string",
+      "title": "User name",
+      "description": "Leave empty to enter it on the sign-in page.",
+      "required": false
+    },
+    "password": {
+      "type": "string",
+      "title": "Password",
+      "description": "Leave empty to type it on the sign-in page at every start. With the URL, shortname, user name and password all set, no sign-in page is shown, and \"Read-only\" alone decides whether changes are allowed.",
+      "required": false,
+      "sensitive": true
+    },
+    "read_only": {
+      "type": "boolean",
+      "title": "Read-only",
+      "description": "On: every change is refused. Off: changes are possible when you tick \"Allow changes to data\" on the sign-in page.",
+      "default": true
+    },
+    "files_dir": {
+      "type": "directory",
+      "title": "Files folder",
+      "description": "Optional. Turns on downloads (e.g. printed PDFs), saving results too long for one answer, and imports — all in this folder only.",
+      "required": false
+    },
+    "audit_dir": {
+      "type": "directory",
+      "title": "Audit log folder",
+      "description": "Optional. One line per tool call in maconomymcp-YYYY-MM.jsonl.",
+      "required": false
+    },
+    "instructions_file": {
+      "type": "file",
+      "title": "Instructions file",
+      "description": "Optional. A Markdown file with what Claude should know or do on your installation (see the manual). Empty: confirm before any change, and ask analystbox about Maconomy when it is connected.",
+      "required": false
+    },
+    "verify_ssl": {
+      "type": "boolean",
+      "title": "Verify certificates",
+      "description": "Turn off only for a test system with a self-signed certificate.",
+      "default": true
+    },
+    "api_version": {
+      "type": "string",
+      "title": "API version",
+      "description": "Version of the Maconomy Containers REST API. Change it only when told to.",
+      "default": "5.0"
+    },
+    "analystbox_url": {
+      "type": "string",
+      "title": "AnalystBox URL",
+      "description": "Optional. The analystbox service, as on your analystbox account page. With the key set too, Claude can ask analystbox about Maconomy through this extension (analystbox_ask, analystbox_feedback).",
+      "required": false
+    },
+    "analystbox_key": {
+      "type": "string",
+      "title": "AnalystBox key",
+      "description": "Optional. Your analystbox key (kb_live_…), from your analystbox account page.",
+      "required": false,
+      "sensitive": true
+    }
+  },
+  "tools": [],
+  "compatibility": {
+    "platforms": ["win32", "darwin", "linux"],
+    "runtimes": { "node": ">=18.0.0" }
+  },
+  "keywords": ["maconomy", "deltek", "erp"],
+  "license": "Proprietary"
+}
