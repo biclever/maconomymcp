@@ -46,7 +46,7 @@ const withoutFilesDir = (s) => s.split(` (${filesDir})`).join("").split(filesDir
 manifest.tools = lines[1].result.tools.map((t) => ({ name: t.name, description: firstSentence(withoutFilesDir(t.description)) }));
 
 writeFileSync("dist/manifest.json", JSON.stringify(manifest, null, 2) + "\n");
-copyFileSync("maconomymcp.md", "dist/maconomymcp.md");
+copyFileSync("README.md", "dist/README.md");
 const out = `maconomymcp-${pkg.version}.mcpb`;
 const cli = join("node_modules", "@anthropic-ai", "mcpb", "dist", "cli", "cli.js");
 execFileSync(process.execPath, [cli, "validate", "dist/manifest.json"], { stdio: "inherit" });

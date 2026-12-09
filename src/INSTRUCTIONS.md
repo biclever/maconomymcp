@@ -7,7 +7,7 @@ like this one is not sent. An empty file means the default text, not "no instruc
 Keep your copy of this file when you install a new version.
 
 Add what the assistant should know or do here: rules your users follow, valid values,
-which other tools to use. The manual (maconomymcp.md) has examples.
+which other tools to use. The manual (README.md) has examples.
 -->
 
 Before any change, tell the user exactly what you are going to change (container, record, fields and values) and get their confirmation.

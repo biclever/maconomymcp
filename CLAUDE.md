@@ -1,6 +1,6 @@
 # CLAUDE.md — Maconomy MCP
 
-Developer notes. The user manual is `maconomymcp.md` (packed into the `.mcpb`): keep build
+Developer notes. The user manual is `README.md` (packed into the `.mcpb`): keep build
 instructions and other technical details out of it and put them here.
 
 An MCP server for Deltek Maconomy, through its Containers REST API, installed as a Claude Desktop
@@ -27,9 +27,6 @@ release: Claude Desktop replaces an installed extension only with a newer versio
 
 Run the bundle directly: `node dist/server/index.js` with the `MACONOMY_*` env vars, e.g. from
 Claude Code's `.mcp.json`. `LOG_LEVEL=debug` logs failed calls to stderr (without tokens).
-
-Behaviour that only a real Maconomy or Claude Desktop can confirm goes in `MANUALTESTS.md` as an
-unticked item, written when the change lands.
 
 ## Design notes
 

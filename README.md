@@ -8,8 +8,9 @@ choose.
 
 ## Install
 
-**Claude Desktop:** double-click `maconomymcp-<version>.mcpb` (or drag it onto Claude Desktop's
-Settings → Extensions) and click Install. Claude Desktop runs the server with its own Node.js:
+**Claude Desktop:** download `maconomymcp-<version>.mcpb`, then in Claude Desktop go to
+Settings → Desktop app → Extensions → Advanced settings → Install extension, choose the file and
+click Install. Claude Desktop runs the server with its own Node.js:
 nothing else to install. The settings it shows are all optional; leave them empty and you sign
 in on a page in your browser.
 
