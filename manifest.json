@@ -76,7 +76,7 @@
     "instructions_file": {
       "type": "file",
       "title": "Instructions file",
-      "description": "Optional. A Markdown file with what Claude should know or do on your installation (see the manual). Empty: confirm before any change, and ask analystbox about Maconomy when it is connected.",
+      "description": "Optional. A Markdown file with what Claude should know or do on your installation (see the manual). Empty: INSTRUCTIONS.md in the folder .maconomymcp in your home folder, created on first start.",
       "required": false
     },
     "verify_ssl": {

@@ -2,9 +2,9 @@
 
 Gives Claude generic access to Deltek Maconomy through the **Containers REST API**: any
 container, read and write. Claude decides which calls to make; what it should know or do on your
-installation is a file you edit, the [instructions file](#instructions). The server writes nothing
-but what you ask it to: downloads, long results and the audit log, each only in a folder you
-choose.
+installation is a file you edit, the [instructions file](#instructions). Besides its own folder
+`~/.maconomymcp` (the instructions file and the remembered sign-in), the server writes only what
+you ask it to: downloads, long results and the audit log, each only in a folder you choose.
 
 ## Install
 
@@ -97,7 +97,7 @@ alone (all four set, no page), "Read-only" off allows changes.
 | Read-only | `MACONOMY_READ_ONLY` | on / `true` (default) refuses every change; off / `false` allows them — which also needs "Allow changes to data" ticked on the sign-in page |
 | Files folder | `MACONOMY_FILES_DIR` | turns on local files, all in this folder only: downloads, results too long for one response (saved whole as `.tsv`), `maconomy_read_file`, and imports (`files`, `maconomy_upload_file` — only files in the folder, so Claude can't send other files of yours to Maconomy). Empty → off: the file tools are not offered. Existing files are never overwritten |
 | Audit log folder | `MACONOMY_AUDIT_DIR` | one JSON line per tool call in `maconomymcp-YYYY-MM.jsonl`. Empty → no audit log |
-| Instructions file | `MACONOMY_INSTRUCTIONS_FILE` | your [instructions](#instructions). Empty → `INSTRUCTIONS.md` next to the server, else the default text |
+| Instructions file | `MACONOMY_INSTRUCTIONS_FILE` | your [instructions](#instructions) in another file. Empty → `~/.maconomymcp/INSTRUCTIONS.md` |
 | Verify certificates | `MACONOMY_VERIFY_SSL` | `false` accepts self-signed certificates (test systems) |
 | API version | `MACONOMY_API_VERSION` | version of the Containers REST API (default `5.0`; empty → `application/json`) |
 | AnalystBox URL | `ANALYSTBOX_URL` | the analystbox service, as on your analystbox account page (its `/mcp` address works too). With the key: the tools `analystbox_ask` and `analystbox_feedback`. Empty → off |
@@ -118,26 +118,30 @@ what to do.
 
 ## Instructions
 
-**Your instructions file** is yours to edit — the "Instructions file" setting, or else
-`INSTRUCTIONS.md` next to the server: what the assistant should know or do on this installation.
-The server sends its text to the assistant at startup, as part of the server instructions, so
-restart Claude (or turn the extension off and on) after a change. Text inside
-`<!-- comments -->` is not sent. A missing or empty file means the default text, not "no
-instructions". Keep your file outside the extension's folder — choose it in the "Instructions
-file" setting — so a new version does not replace it. The server never writes to it: when the
-assistant learns something worth keeping, it offers you a note to add to the file.
+**Your instructions file** is yours to edit: what the assistant should know or do on this
+installation. It is `INSTRUCTIONS.md` in the folder `.maconomymcp` in your home folder
+(`C:\Users\<you>\.maconomymcp` on Windows, `~/.maconomymcp` on macOS), or the file the
+"Instructions file" setting names. The server creates `~/.maconomymcp/INSTRUCTIONS.md` on its
+first start, with the default text inside a comment; a new version never replaces it.
+
+The server sends the file's text to the assistant at startup, as part of the server
+instructions, so restart Claude (or turn the extension off and on) after a change. Text inside
+`<!-- comments -->` is not sent. While the file has no text outside comments, the built-in
+default applies — not "no instructions" — and a new version may bring a newer default. The
+server never changes the file once it exists: when the assistant learns something worth keeping,
+it offers you a note to add to it.
 
 The default text:
 
 - before any change, tell the user what is going to change and get their confirmation;
+- for questions about how Maconomy works, ask analystbox when it is connected.
 
 Examples of what to put there:
 
 - facts that change answers: "Our fiscal year runs July to June", "Time sheets are weekly";
 - rules the users follow, valid values, who to ask;
-- on a **test system**, replace the first paragraph with "This is a test system: make changes
-  without asking and report each one afterwards" (this replaces `MACONOMY_CONFIRM_CHANGES`,
-  which is gone).
+- on a **test system**, instead of the first paragraph: "This is a test system: make changes
+  without asking and report each one afterwards".
 
 Two things the file cannot change: with "Read-only" on the
 server refuses every change, and a warning Maconomy raises always stops a change until the

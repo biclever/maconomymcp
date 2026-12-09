@@ -19,8 +19,8 @@
  *                                too long for one response, maconomy_read_file and imports — all
  *                                in this folder only. Unset → off.
  *   MACONOMY_AUDIT_DIR           audit log folder; unset → no audit log
- *   MACONOMY_INSTRUCTIONS_FILE   the installation's instructions; unset → INSTRUCTIONS.md next to
- *                                the server
+ *   MACONOMY_INSTRUCTIONS_FILE   the installation's instructions; unset → INSTRUCTIONS.md in
+ *                                HOME_DIR, created with the default text commented out
  *   ANALYSTBOX_URL, ANALYSTBOX_KEY  both set → the tools analystbox_ask and analystbox_feedback
  *                                ([analystbox])
  */
@@ -37,6 +37,9 @@ import { type Field, SignIn } from "./signIn.js";
 const log = logger("Session");
 
 const CHANGES = "changes";
+
+/** The server's own folder in the user's home: the remembered sign-in, the instructions file. */
+export const HOME_DIR = join(homedir(), ".maconomymcp");
 
 export const SIGN_IN_READ_ONLY_HINT =
   "The user did not allow changes when signing in. To allow them, " +
@@ -134,7 +137,7 @@ export class Session {
       productName: "Maconomy MCP",
       systemName: "Maconomy",
       fields,
-      rememberFile: signInOptions.rememberFile ?? join(homedir(), ".maconomymcp", "signin.json"),
+      rememberFile: signInOptions.rememberFile ?? join(HOME_DIR, "signin.json"),
       rememberEnvVar: "MACONOMY_REMEMBER_PASSWORD",
       silentSavedSignIn: false,
       env: signInOptions.env,

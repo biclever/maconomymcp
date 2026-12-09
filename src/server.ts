@@ -2,11 +2,11 @@
  * The Maconomy tools and the server instructions. No knowledge base is built in: it is a separate
  * MCP server, analystbox. What the owner of an installation wants the assistant to do — confirm
  * before changes, ask analystbox — is the installation's instructions file
- * ([installationInstructions]); its default text is `INSTRUCTIONS.md` in the sources.
+ * (`~/.maconomymcp/INSTRUCTIONS.md`, [installationInstructions]); its default text is
+ * `INSTRUCTIONS.md` in the sources.
  */
 import { statSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { ANALYSTBOX_INSTRUCTIONS, analystboxTools } from "./analystbox.js";
 import { require } from "./errors.js";
 import * as InstallationInstructions from "./installationInstructions.js";
@@ -14,21 +14,13 @@ import DEFAULT_INSTRUCTIONS from "./INSTRUCTIONS.md";
 import { type Json, type JsonObject, content, isArray, isObject, isPrimitive, obj, toJson, toPrettyJson } from "./json.js";
 import { FILE_CALLBACK_HEADER, type MaconomyClient, type MaconomyResponse } from "./maconomyClient.js";
 import * as SavedFiles from "./savedFiles.js";
-import type { Session } from "./session.js";
+import { HOME_DIR, type Session } from "./session.js";
 import * as SpecificationView from "./specificationView.js";
 import * as TableView from "./tableView.js";
 import { Annotations, type Args, type SchemaBuilder, type Tool, schema, tool } from "./tools.js";
 
 export const DEFAULT_INSTRUCTIONS_TEXT: string = DEFAULT_INSTRUCTIONS;
 
-/** The folder of the running server, where an installation's INSTRUCTIONS.md lives. */
-export function serverHome(): string | undefined {
-  try {
-    return dirname(fileURLToPath(import.meta.url));
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Read-only or not is the server's to say. Whether to ask the user before a change is the
@@ -66,12 +58,10 @@ function filesInstructions(dir: string | undefined): string {
 
 export function instructions(session: Session): string {
   const config = session.config;
-  const own = config.instructionsFile;
-  const home = serverHome();
-  const installation =
-    own !== undefined
-      ? InstallationInstructions.section(own, DEFAULT_INSTRUCTIONS_TEXT, `the file ${own}`)
-      : InstallationInstructions.section(home !== undefined ? join(home, InstallationInstructions.FILE) : undefined, DEFAULT_INSTRUCTIONS_TEXT);
+  // The setting's file is the user's to make; the one in the server's own folder is created here.
+  const file = config.instructionsFile ?? join(HOME_DIR, InstallationInstructions.FILE);
+  if (config.instructionsFile === undefined) InstallationInstructions.createIfMissing(file, DEFAULT_INSTRUCTIONS_TEXT);
+  const installation = InstallationInstructions.section(file, DEFAULT_INSTRUCTIONS_TEXT);
   return `Generic access to Deltek Maconomy through its Containers REST API: any container, the AI
 decides which calls to make.
 

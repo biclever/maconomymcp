@@ -369,9 +369,26 @@ describe("InstallationInstructions", () => {
   });
 
   test("the section names the file and carries the text", () => {
-    const section = InstallationInstructions.section(file("Our fiscal year runs July to June."), fallback);
-    assert.ok(section.startsWith("This installation's instructions (INSTRUCTIONS.md"), section);
+    const f = file("Our fiscal year runs July to June.");
+    const section = InstallationInstructions.section(f, fallback);
+    assert.ok(section.startsWith(`This installation's instructions (the file ${f}`), section);
+    assert.ok(section.includes(`a short note to add to the file ${f}.`), section);
     assert.ok(section.includes("Our fiscal year runs July to June."));
     assert.ok(!section.includes("Confirm before any change."));
+  });
+
+  test("a missing file is created with the default commented out, so the default applies", () => {
+    const f = join(mkdtempSync(join(tmpdir(), "instr-")), "home", InstallationInstructions.FILE);
+    InstallationInstructions.createIfMissing(f, fallback);
+    const written = readFileSync(f, "utf8");
+    assert.ok(written.includes("Confirm before any change."), written);
+    assert.ok(!written.includes("for the owner"), written);
+    assert.equal(InstallationInstructions.text(f, "A newer default."), "A newer default.");
+  });
+
+  test("an existing file is never overwritten", () => {
+    const f = file("Report each change after making it.");
+    InstallationInstructions.createIfMissing(f, fallback);
+    assert.equal(readFileSync(f, "utf8"), "Report each change after making it.");
   });
 });

@@ -17,7 +17,7 @@ npm run pack    # → maconomymcp-<version>.mcpb (version from package.json)
 
 `scripts/build.mjs` bundles with esbuild: `src/main.ts` → `dist/server/index.js`, one file with
 the MCP SDK and lossless-json in it, so the `.mcpb` has no `node_modules`. Markdown is imported as
-text: `src/INSTRUCTIONS.md` is the built-in default and is also copied next to the bundle. The
+text: `src/INSTRUCTIONS.md` is the built-in default. The
 tests are bundled the same way (`out/test/`), so they see the `.md` import too.
 
 `scripts/pack.mjs` fills `manifest.json`'s version and tool list — it asks the built server for
@@ -39,8 +39,11 @@ Claude Code's `.mcp.json`. `LOG_LEVEL=debug` logs failed calls to stderr (withou
   the page has no "remember the password" box. In the extension the Password setting is
   `sensitive`, which Claude Desktop keeps in the OS credential store. A native keyring module
   would bring back per-platform builds.
-- **`MACONOMY_INSTRUCTIONS_FILE`**: the extension's own folder is replaced on update, so the
-  installation's instructions can live elsewhere. Unset: `INSTRUCTIONS.md` next to `index.js`.
+- **The instructions file** is `~/.maconomymcp/INSTRUCTIONS.md` (`HOME_DIR`, beside
+  `signin.json`), or the file `MACONOMY_INSTRUCTIONS_FILE` names. Not the extension's folder:
+  Claude Desktop replaces that on update. The server creates the home one when missing, with the
+  default inside a comment, so the built-in default stays in effect until the user writes their
+  own; it never changes an existing file.
 - **Unreplaced placeholders**: an optional extension setting left empty may arrive as
   `${user_config.x}`; `src/env.ts` treats that as unset.
 - Errors are classes (`ArgumentError`, `MaconomyError`, `ReadOnlyError`, `SignInRequired`); the
