@@ -24,6 +24,7 @@
         "MACONOMY_INSTRUCTIONS_FILE": "${user_config.instructions_file}",
         "MACONOMY_VERIFY_SSL": "${user_config.verify_ssl}",
         "MACONOMY_API_VERSION": "${user_config.api_version}",
+        "MACONOMY_ANALYZER": "${user_config.analyzer}",
         "ANALYSTBOX_URL": "${user_config.analystbox_url}",
         "ANALYSTBOX_KEY": "${user_config.analystbox_key}"
       }
@@ -90,6 +91,12 @@
       "title": "API version",
       "description": "Version of the Maconomy Containers REST API. Change it only when told to.",
       "default": "5.0"
+    },
+    "analyzer": {
+      "type": "boolean",
+      "title": "Analyzer (experimental)",
+      "description": "On: Claude can list and run Analyzer reports (analyzer_reports, analyzer_report, analyzer_run) — never saving them. Experimental: the Analyzer is not part of Deltek's documented API. Off: those tools are not offered.",
+      "default": false
     },
     "analystbox_url": {
       "type": "string",

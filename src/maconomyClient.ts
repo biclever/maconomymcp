@@ -40,6 +40,11 @@ export interface MaconomyResponse {
   warnings: string[];
   notifications: string[];
   files: FileLink[];
+  /** The response's Content-Type and Location headers, when it sent them. */
+  contentType?: string;
+  location?: string;
+  /** The body as received; with [RequestOptions.binary] the only form of it ([body] is undefined). */
+  bytes?: Buffer;
 }
 
 /**
@@ -71,6 +76,14 @@ export interface RequestOptions {
   acceptWarnings?: string[];
   fileCallbacks?: string[];
   headers?: Record<string, string>;
+  /** The body's media type; default the containers media type. */
+  contentType?: string;
+  /** Keep a successful response's body as bytes only, e.g. a file: it is not parsed as JSON. */
+  binary?: boolean;
+  /** How long the connection may stay silent; default the client's timeout. */
+  timeoutMs?: number;
+  /** Internal, never from a tool's arguments: the Analyzer cancelling or deleting its own run ([analyzerRefusal]). */
+  ownAnalyzerRun?: boolean;
 }
 
 export interface ClientOptions {
@@ -145,6 +158,42 @@ const READ_POST =
   /(\/instances\/?$|\/data(;[^/]*)?$|\/data\/refresh$|\/filter$|\/search(;[^/]*)?(\/[^/]*)?$|\/inits?$|\/fields$|\/configuration$|\/data\/panes\/[^/]+\/\d+\/print$)/;
 const SECRET_HEADERS = [RECONNECT_HEADER, "Set-Cookie"];
 
+/**
+ * The category of Analyzer runs: the server takes only `ReportCategory` and `ChartCategory`
+ * (`McRoeIdUtils`), and the web client runs reports under `ReportCategory`.
+ */
+export const ANALYZER_CATEGORY = "ReportCategory";
+/**
+ * The Analyzer (Universe reports), the first segment under the REST root — not a container that
+ * happens to be named so. Undocumented: from the web client's calls.
+ */
+const ANALYZER_ROOT = "(^/?|/maconomy-api/)analyzer/[^/]+";
+const ANALYZER = new RegExp(ANALYZER_ROOT + "(/|$)");
+/** Runs and previews of a template or saved report: they read data and save no report. */
+const ANALYZER_READ_POST = new RegExp(ANALYZER_ROOT + "/reports/[^/]+/(template|templatepreview|saved/[^/]+|savedpreview/[^/]+)$");
+/** Cancelling or deleting one template run (`McReportRunResources`: both POST). */
+const ANALYZER_RUN_ACTION = new RegExp(ANALYZER_ROOT + `/reportruns/[^/]+/template/${ANALYZER_CATEGORY}/[^/]+/(cancelreportrun|deletereportrun)$`);
+
+/**
+ * Why a call to the Analyzer is refused, or undefined when it is allowed: reading, running and
+ * previewing reports. Saving a report (`POST reports/{template}` or `…/{reportId}`), importing one,
+ * changing the reports menus and every change to runs is refused whether or not the server runs
+ * read-only: this server never saves or changes reports. The one exception is [ownRun]: the
+ * Analyzer code cancelling or deleting the run it just made, found by its unique title — runs share
+ * the category with the user's own, so a path alone can't tell whose run it is.
+ */
+export function analyzerRefusal(method: string, path: string, ownRun = false): string | undefined {
+  const verb = method.toUpperCase();
+  const p = path.split("?")[0].replace(/\/+$/, "");
+  if (!ANALYZER.test(p) || verb === "GET" || verb === "HEAD" || verb === "OPTIONS") return undefined;
+  if (verb === "POST" && ANALYZER_READ_POST.test(p)) return undefined;
+  if (ownRun && verb === "POST" && ANALYZER_RUN_ACTION.test(p)) return undefined;
+  return (
+    `${verb} ${p} would save or change Analyzer reports or runs, which this server never does: it only reads ` +
+    "reports and runs them without saving. To keep a report, the user saves it in the Maconomy web client."
+  );
+}
+
 /** [row] checked as the dot index of an existing record. */
 export function record(row: string): string {
   const r = row.trim();
@@ -169,6 +218,8 @@ export function isMutating(method: string, path: string): boolean {
   const verb = method.toUpperCase();
   if (verb === "GET" || verb === "HEAD" || verb === "OPTIONS") return false;
   const p = path.split("?")[0].replace(/\/+$/, "");
+  // Cancelling or deleting a run changes no data; whether it may be sent at all is [analyzerRefusal]'s.
+  if (ANALYZER.test(p)) return analyzerRefusal(verb, p, true) !== undefined;
   if (verb === "POST" && READ_POST.test(p)) return false;
   if (verb === "DELETE" && INSTANCE_END.test(p)) return false;
   return true;
@@ -480,6 +531,8 @@ export class MaconomyClient {
     const url = this.url(path, o.params ?? {});
     const p = rawPath(url);
     const mutating = isMutating(verb, p);
+    const refusal = analyzerRefusal(verb, p, o.ownAnalyzerRun === true);
+    if (refusal !== undefined) throw new ReadOnlyError(refusal);
     if (this.readOnly && mutating) {
       throw new ReadOnlyError(`${verb} ${path} would change data, but this server runs read-only. ${this.readOnlyHint}`);
     }
@@ -500,15 +553,16 @@ export class MaconomyClient {
     // No Content-Type without a body: Maconomy rejects an empty JSON entity as malformed.
     let body: Buffer | undefined;
     if (o.body !== undefined) {
-      headers.push(["Content-Type", this.mediaType]);
+      headers.push(["Content-Type", o.contentType ?? this.mediaType]);
       body = Buffer.from(toJson(o.body), "utf8");
     }
-    const response = await this.exchange(url, verb, o.accept ?? this.mediaType, headers, body);
+    const response = await this.exchange(url, verb, o.accept ?? this.mediaType, headers, body, o.timeoutMs);
 
     const newToken = response.first(CONCURRENCY_HEADER);
     if (instance !== undefined && newToken !== undefined) this.concurrency.set(instance, newToken);
 
-    const parsed = this.parse(response);
+    // An error is parsed even from a binary call: it is Maconomy's JSON message, not the file.
+    const parsed = o.binary && response.status < 400 ? undefined : this.parse(response);
     const warnings = headerValues(response, WARNING_HEADER).map((raw) => {
       const t = unescapeWarning(raw);
       this.warningHeaders.set(t, raw);
@@ -559,8 +613,12 @@ export class MaconomyClient {
     }
     if (verb === "DELETE" && instance !== undefined && INSTANCE_END.test(p)) this.forget(instance);
     if (instance !== undefined) this.rememberPaneLinks(instance, parsed);
-    const result: MaconomyResponse = { status, body: parsed, warnings, notifications, files };
+    const result: MaconomyResponse = { status, body: parsed, warnings, notifications, files, bytes: response.body };
     if (newToken !== undefined) result.concurrency = newToken;
+    const contentType = response.first("Content-Type");
+    if (contentType !== undefined) result.contentType = contentType;
+    const location = response.first("Location");
+    if (location !== undefined) result.location = location;
     return result;
   }
 
@@ -592,14 +650,14 @@ export class MaconomyClient {
    * Sends a request with the reconnect token, logging on first when there is none and again,
    * once, when it expired. Keeps the token the response renews.
    */
-  private async exchange(url: string, verb: string, accept: string, headers: Headers, body?: Buffer): Promise<HttpResponse> {
+  private async exchange(url: string, verb: string, accept: string, headers: Headers, body?: Buffer, timeoutMs?: number): Promise<HttpResponse> {
     const send = async () =>
       this.http.send({
         method: verb,
         url,
         headers: [["Accept", accept], ["Authorization", `X-Reconnect ${this.reconnectToken ?? (await this.login())}`], ...headers],
         body,
-        timeoutMs: this.timeoutMs,
+        timeoutMs: timeoutMs ?? this.timeoutMs,
       });
     let response = await send();
     if (response.status === 401 && this.reconnectToken !== undefined) {

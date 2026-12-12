@@ -49,6 +49,9 @@ The settings below are environment variables there.
 | `maconomy_read_file` | *(only with `MACONOMY_FILES_DIR`)* read a text file in that folder — a saved result or a download — in parts (`offset`/`limit` in lines, cut at whole lines) or only the lines containing `search` words, with their numbers and line 1 (the header) |
 | `maconomy_search_foreign_key` | values a foreign-key field may take, e.g. a job's tasks — follows the key's search link in the specification |
 | `maconomy_list_open_instances` | instances this server holds |
+| `analyzer_reports` | *(only with "Analyzer" on)* the Analyzer's report templates (one per universe report, e.g. G/L entries) by folder, and the reports the user saved; `search` narrows them |
+| `analyzer_report` | a report's columns, one line each under their folders: id, type, key or value, title, the filter operators it takes; for a saved report also its columns and filters. `search` picks columns |
+| `analyzer_run` | run a report — a template with the `columns`, `group_by` and `filters` given, or a saved report changed by them — without saving it: one row per combination of the key columns, value columns summed. The rows come as TSV; with `MACONOMY_FILES_DIR` they are saved there whole and the result shows the first rows, and `format` `csv` or `xlsx` saves such a file. Amounts come in currency units (`-600.00`); in filters they are whole hundredths, as in the containers. `wait_seconds` (default 300) is how long the first rows may take |
 | `maconomy_request` | any other REST call — the fallback. `headers` sets `Accept`, `Accept-Language` or `Maconomy-File-Callback`; a response that is not data (e.g. a specification) comes back as JSON |
 | `sign_in` / `sign_out` / `whoami` | sign in and get the guide — required before any other Maconomy tool; later calls open the sign-in page to switch system or user. Sign out, who is signed in |
 | `maconomy_guide` | the guide again, without signing in: how to use the tools, how results are written, and your [instructions](#instructions) |
@@ -102,6 +105,7 @@ alone (all four set, no page), "Read-only" off allows changes.
 | Instructions file | `MACONOMY_INSTRUCTIONS_FILE` | your [instructions](#instructions) in another file. Empty → `~/.maconomymcp/INSTRUCTIONS.md` |
 | Verify certificates | `MACONOMY_VERIFY_SSL` | `false` accepts self-signed certificates (test systems) |
 | API version | `MACONOMY_API_VERSION` | version of the Containers REST API (default `5.0`; empty → `application/json`) |
+| Analyzer (experimental) | `MACONOMY_ANALYZER` | on / `true` offers `analyzer_reports`, `analyzer_report` and `analyzer_run`; off / `false` (default) leaves them out. Experimental: the Analyzer is not part of Deltek's documented API |
 | AnalystBox URL | `ANALYSTBOX_URL` | the analystbox service, as on your analystbox account page (its `/mcp` address works too). With the key: the tools `analystbox_ask` and `analystbox_feedback`. Empty → off |
 | AnalystBox key | `ANALYSTBOX_KEY` | your analystbox key, `kb_live_…`; kept by Claude Desktop like the password |
 | — | `MACONOMY_TIMEOUT_SECONDS` | per-request timeout (default 60) |
@@ -174,6 +178,12 @@ What limits the assistant, and what does not:
 - **The audit log is plain text**: every call's arguments and the start of each result — business
   data. Only arguments named like a password or token are masked. Keep the folder where only you
   can read it.
+- **Analyzer reports are only read.** `analyzer_run` runs a report the way the web client runs an
+  unsaved one; the server never saves or changes a report, read-only or not, and refuses such calls
+  through `maconomy_request` too. A run leaves a "report run" on the Maconomy server, beside the
+  web client's own (the server allows no other category); each of ours carries a unique title and
+  is deleted once read, and no other run is touched. The Analyzer is not part of Deltek's
+  documented REST API: this follows Maconomy 23.0, and an update may change it.
 - **What leaves your computer** through this server: the calls to the Maconomy system you signed
   in to and, when analystbox is set up, the questions and feedback sent to the analystbox service.
   "No customer names or data" in those questions is an instruction to the assistant, not a filter.

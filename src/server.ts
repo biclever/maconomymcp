@@ -8,6 +8,7 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import { ANALYSTBOX_INSTRUCTIONS, analystboxTools } from "./analystbox.js";
+import { analyzerTools } from "./analyzer.js";
 import { require } from "./errors.js";
 import * as InstallationInstructions from "./installationInstructions.js";
 import DEFAULT_INSTRUCTIONS from "./INSTRUCTIONS.md";
@@ -121,16 +122,20 @@ Maconomy's validation errors come back as tool errors: read them, fix the data, 
 When a change stops at a Maconomy warning, nothing was changed: show the warning to the
 user word for word, and repeat the call with accept_warnings only if they accept it.
 @FILES@
-Use maconomy_request only for endpoints the other tools don't cover.
+@ANALYZER@Use maconomy_request only for endpoints the other tools don't cover.
 
 @SIGN_IN@
 Container names and instances from before do not carry over to another system.`
     .replace("@CHANGES@", () => changesInstructions(config.readOnlyReason))
     .replace("@FILES@", () => filesInstructions(config.filesDir))
+    .replace("@ANALYZER@", () => (config.analyzer ? ANALYZER_GUIDE : ""))
     .replace("@INSTRUCTIONS@", () => installation)
     .replace("@ANALYSTBOX@", () => (config.analystbox !== undefined ? "\n\n" + ANALYSTBOX_INSTRUCTIONS : ""))
     .replace("@SIGN_IN@", () => session.signIn.instructions());
 }
+
+/** The guide's paragraph on the Analyzer, when its tools are on. */
+const ANALYZER_GUIDE = "Reports across many records — totals by account, job or period, entries over a date\nrange — come from the Analyzer, Maconomy's reporting on its universes: analyzer_reports\nlists the report templates and the user's saved reports, analyzer_report a report's\ncolumns (search them: there are hundreds), and analyzer_run runs one with the columns,\ngrouping and filters you choose. It never saves a report; to keep one, the user saves it\nin the web client. Its rows come with amounts in currency units (-600.00); in its filters,\namounts are whole hundredths, as in the containers.\n";
 
 const ROW_POSITION =
   'Position in a table with line numbers (its links have action:init-row): "end" ' +
@@ -599,6 +604,7 @@ export function buildTools(session: Session): Tool[] {
     ),
 
     ...(filesDir !== undefined ? fileTools(session, filesDir) : []),
+    ...(config.analyzer ? analyzerTools({ client: () => session.client(), filesDir, maxResponseChars: max }) : []),
     ...analystboxTools(config.analystbox),
 
     tool(

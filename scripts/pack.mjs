@@ -12,7 +12,7 @@ manifest.version = pkg.version;
 
 const filesDir = mkdtempSync(join(tmpdir(), "mcpb-"));
 const child = spawn(process.execPath, ["dist/server/index.js"], {
-  env: { ...process.env, MACONOMY_FILES_DIR: filesDir, ANALYSTBOX_URL: "http://localhost", ANALYSTBOX_KEY: "pack", LOG_LEVEL: "off" },
+  env: { ...process.env, MACONOMY_FILES_DIR: filesDir, MACONOMY_ANALYZER: "true", ANALYSTBOX_URL: "http://localhost", ANALYSTBOX_KEY: "pack", LOG_LEVEL: "off" },
   stdio: ["pipe", "pipe", "inherit"],
 });
 const lines = [];

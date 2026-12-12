@@ -76,6 +76,8 @@ export interface Config {
   filesDir: string | undefined;
   auditDir: string | undefined;
   instructionsFile: string | undefined;
+  /** The Analyzer tools are offered (MACONOMY_ANALYZER, default off: experimental). */
+  analyzer: boolean;
   /** analystbox's root and key, or undefined: its tools are off. */
   analystbox: AnalystboxConfig | undefined;
 }
@@ -102,6 +104,7 @@ export function readConfig(env: Env = processEnv): Config {
     filesDir: pathOf(env("MACONOMY_FILES_DIR")),
     auditDir: pathOf(env("MACONOMY_AUDIT_DIR")),
     instructionsFile: pathOf(env("MACONOMY_INSTRUCTIONS_FILE")),
+    analyzer: booleanOf(env("MACONOMY_ANALYZER")) ?? false,
     analystbox: readAnalystboxConfig(env),
   };
 }

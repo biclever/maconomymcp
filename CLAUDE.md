@@ -60,6 +60,30 @@ Claude Code's `.mcp.json`. `LOG_LEVEL=debug` logs failed calls to stderr (withou
   `${user_config.x}`; `src/env.ts` treats that as unset.
 - Errors are classes (`ArgumentError`, `MaconomyError`, `ReadOnlyError`, `SignInRequired`); the
   tool wrapper turns any of them into `Error: <message>`.
+- **The Analyzer** (`src/analyzer.ts`): not in Deltek's documented API. Everything it does is
+  from the 23.0 server source (`com.maconomy.webservices.roe`, `com.maconomy.lib.roe.rest`,
+  `com.maconomy.lib.roe`, `com.maconomy.lib.api`; the source jars of a Coupling Service) and was
+  checked on a local 23.0 system:
+  - A run is `POST reports/{template}/template` with the selection and a `streamingSelection`
+    (tsv, csv, xlsx; `includeReportTitles` is the heading row). Streamed, it never answers
+    `refresh`: the server holds the request until rows flow, so the request's own (idle) timeout
+    is the wait. Streaming is capped at the root's `streamingRunMaxNoOfRecords` (1,000,000).
+  - `categoryid` must be `ReportCategory` or `ChartCategory` (`McRoeIdUtils`), so our runs sit
+    beside the user's. Each gets a unique `reporttitle`; afterwards that run is found in the run
+    list. A run that fails mid-way still ends the file normally (the pipe breaks, the TSV writer
+    stops), so the file counts only when `reportRunState` is `finished`. Then the run is deleted
+    (`deletereportrun`, POST, offered in end states), cancelled first (`cancelreportrun`, POST,
+    offered while running) when we gave up before the file came.
+  - `analyzerRefusal` in `src/maconomyClient.ts` refuses every Analyzer write but runs and
+    previews, read-only or not: saves (`POST reports/{t}` and `…/{n}`), import, menus, and run
+    actions — those only with the internal `ownAnalyzerRun` flag, which no tool argument reaches.
+  - Filters: one `dynamicColumnEntries` entry per column; columns AND, criteria on one column OR
+    (checked live). Values are typed (`toDataValue`): amount a JSON integer in hundredths, enum the
+    literal with the column's `columnSubType` as `subType`, dates `yyyy-mm-dd`.
+  - Output: Commons CSV `TDF` (quoted fields possible, `\n`), values `asUserString` — amounts
+    plain with two decimals in currency units, ISO dates, enum titles. A report has one row per
+    combination of its key columns, value columns summed. Amount columns come with a blank
+    heading; it is named from the spec when the other headings match the selection.
 - **analystbox** (`src/analystbox.ts`): with `ANALYSTBOX_URL` and `ANALYSTBOX_KEY` set, the tools
   `analystbox_ask` and `analystbox_feedback` call analystbox's HTTP API (`POST /v1/ask`,
   `POST /v1/ask/<id>/feedback`, bearer key). Their names, descriptions and replies are
@@ -79,6 +103,7 @@ Claude Code's `.mcp.json`. `LOG_LEVEL=debug` logs failed calls to stderr (withou
 | `src/audit.ts`, `src/installationInstructions.ts`, `src/tools.ts` | audit log, `INSTRUCTIONS.md`, tool registration |
 | `src/http.ts`, `src/json.ts`, `src/env.ts`, `src/log.ts` | HTTP, lossless JSON, environment, logging |
 | `src/analystbox.ts` | analystbox's tools |
+| `src/analyzer.ts` | the Analyzer: report menus, columns, selections, runs, and its tools |
 
 ## Adapting to a Maconomy version
 
