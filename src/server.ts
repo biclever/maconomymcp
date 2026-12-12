@@ -135,7 +135,7 @@ Container names and instances from before do not carry over to another system.`
 }
 
 /** The guide's paragraph on the Analyzer, when its tools are on. */
-const ANALYZER_GUIDE = "Reports across many records — totals by account, job or period, entries over a date\nrange — come from the Analyzer, Maconomy's reporting on its universes: analyzer_reports\nlists the report templates and the user's saved reports, analyzer_report a report's\ncolumns (search them: there are hundreds), and analyzer_run runs one with the columns,\ngrouping and filters you choose. It never saves a report; to keep one, the user saves it\nin the web client. Its rows come with amounts in currency units (-600.00); in its filters,\namounts are whole hundredths, as in the containers.\n";
+const ANALYZER_GUIDE = "Reports across many records — totals by account, job or period, entries over a date\nrange — come from the Analyzer, Maconomy's reporting on its universes: analyzer_reports\nlists the report templates and the user's saved reports, analyzer_report a report's\ncolumns (search them: there are hundreds), and analyzer_run runs one with the columns,\ngrouping and filters you choose. It never saves a report; to keep one, the user saves it\nin the web client. Its rows come with amounts in currency units (-600.00); in its filters,\namounts are whole hundredths, as in the containers. Run it into tsv unless the user asks\nfor csv or xlsx: only tsv names the blank headings of some amount columns.\n";
 
 const ROW_POSITION =
   'Position in a table with line numbers (its links have action:init-row): "end" ' +

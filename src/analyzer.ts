@@ -804,7 +804,12 @@ export function analyzerTools(o: AnalyzerToolsOptions): Tool[] {
           },
         );
         s.obj("selection", "Only when columns, group_by and filters can't say it: the selection JSON as the web client sends it (columnSelection, rowSelection). Replaces them.");
-        s.string("format", `${formatNames}. Default tsv.` + (o.filesDir !== undefined ? " csv or xlsx for the user to open; their rows are not shown." : ""));
+        s.string(
+          "format",
+          `${formatNames}. Default tsv: use it unless the user asks for another format. ` +
+            "Only tsv names the blank headings the server gives some amount columns." +
+            (o.filesDir !== undefined ? " csv or xlsx for the user to open; their rows are not shown." : ""),
+        );
         s.string("file_name", "Name for the file and the report's title. Default: the report's title.");
         s.integer("wait_seconds", `How long to wait for the report's first rows, 10–3600. Default ${DEFAULT_WAIT_SECONDS}.`);
       }),
