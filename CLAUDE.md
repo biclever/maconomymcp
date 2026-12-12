@@ -79,7 +79,9 @@ Claude Code's `.mcp.json`. `LOG_LEVEL=debug` logs failed calls to stderr (withou
     actions — those only with the internal `ownAnalyzerRun` flag, which no tool argument reaches.
   - Filters: one `dynamicColumnEntries` entry per column; columns AND, criteria on one column OR
     (checked live). Values are typed (`toDataValue`): amount a JSON integer in hundredths, enum the
-    literal with the column's `columnSubType` as `subType`, dates `yyyy-mm-dd`.
+    literal with the column's `columnSubType` as `subType`, dates `yyyy-mm-dd`. An enum takes
+    its value name or title in any case, an unknown one is a 400; `nil` (blank) is taken and
+    ignored — `eq nil` returns every row — so it is refused; blanks are `isempty` (checked live).
   - Output: Commons CSV `TDF` (quoted fields possible, `\n`), values `asUserString` — amounts
     plain with two decimals in currency units, ISO dates, enum titles. A report has one row per
     combination of its key columns, value columns summed. Amount columns come with a blank

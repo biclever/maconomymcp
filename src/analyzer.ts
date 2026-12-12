@@ -299,6 +299,9 @@ export interface SelectionInput {
  * boolean for boolean, a JSON integer for integer and amount (in hundredths), a JSON number for
  * real, a string for string, date (yyyy-mm-dd) and time, and for enum the literal name with the
  * enum's type as subType. Numbers and booleans given as text are converted; anything else is refused.
+ * The server takes an enum's value name or its title, in any case, and answers 400 to an unknown
+ * one; but `nil`, the blank value, it takes and ignores: `eq nil` returns every row. So nil is
+ * refused here — blanks are `isempty`.
  */
 export function filterValue(c: Column, v: Json): JsonObject {
   const bad = (what: string) => new ArgumentError(`column ${c.id} (${c.type}) takes ${what}; got ${JSON.stringify(content(v) ?? v)}`);
@@ -327,6 +330,12 @@ export function filterValue(c: Column, v: Json): JsonObject {
       return { value: v, type: c.type };
     case "enum":
       if (typeof v !== "string") throw bad(`a value name from ${c.values ?? "its popup container"}`);
+      if (v.trim().toLowerCase() === "nil") {
+        throw new ArgumentError(
+          `column ${c.id}: "nil", the blank value, can't be a filter value — the server ignores such a filter and returns every row. ` +
+            "For blank values use the operator isempty, for non-blank isnotempty (both without values).",
+        );
+      }
       require(c.subType !== undefined, `column ${c.id} is an enum without a subtype in the report specification`);
       return { value: v, type: "enum", subType: c.subType };
     default:
@@ -792,7 +801,7 @@ export function analyzerTools(o: AnalyzerToolsOptions): Tool[] {
           "Filters: {column, operator, values}. Filters on different columns all apply; several on one column are alternatives. " +
             "The operators a column takes are in analyzer_report; inrange takes two values (from, to), isempty none. Values: " +
             'dates "2026-01-31", amounts whole hundredths (250000 is 2,500.00), enums the value name from the column\'s popup ' +
-            'container (maconomy_filter on it). E.g. [{"column": "entryinformation.entrydate", "operator": "inrange", ' +
+            'container (maconomy_filter on it) — blanks are isempty, not "nil". E.g. [{"column": "entryinformation.entrydate", "operator": "inrange", ' +
             '"values": ["2026-01-01", "2026-12-31"]}]. An empty list removes a saved report\'s filters.',
           false,
           {

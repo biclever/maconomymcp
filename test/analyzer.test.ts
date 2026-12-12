@@ -321,6 +321,7 @@ describe("Analyzer: selections", () => {
     assert.throws(() => filterValue(col("entryinformation.entrydate"), "31.01.2026"), /a date as "2026-01-31"/);
     assert.deepEqual(filterValue(col("account.standardinformation.entryaccounttype"), "control"), { value: "control", type: "enum", subType: "entryaccounttypetype" });
     assert.throws(() => filterValue(col("account.accountnumber"), 1450), /takes text/);
+    assert.throws(() => filterValue(col("account.standardinformation.entryaccounttype"), " NIL"), /use the operator isempty/);
   });
 
   test("no filters is the web client's empty entry group", () => {
