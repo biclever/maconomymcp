@@ -432,7 +432,10 @@ export function buildTools(session: Session): Tool[] {
         s.string("container", "Container name.", true);
         s.string(
           "restriction",
-          "Maconomy expression, e.g. 'customernumber = \"1001\" and not blocked', " + "'entrydate >= date(2026,1,1)', 'name1 like \"*acme*\"'.",
+          "Maconomy expression, e.g. 'customernumber = \"1001\" and not blocked', " +
+            "'entrydate >= date(2026,1,1)', 'name1 like \"*acme*\"', \"jobinvoiceable = JobInvoiceableType'invoiceable\". " +
+            "An enum value is its type, a quote and the value, with no closing quote: the type is the field's enum= in " +
+            "maconomy_describe_container, the values those of maconomy_filter on its popup; 'nil' is blank. Not equal is !=, not <>.",
         );
         s.stringArray("fields", "Field names to return. Recommended: results get large otherwise.");
         s.integer("limit", "Maximum rows. Default 25; 0 returns all.");
