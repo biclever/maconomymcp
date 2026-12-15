@@ -1,22 +1,27 @@
 # Maconomy MCP
 
-Gives Claude generic access to Deltek Maconomy through the **Containers REST API**: any
-container, read and write. Claude decides which calls to make; what it should know or do on your
-installation is a file you edit, the [instructions file](#instructions). Besides its own folder
-`~/.maconomymcp` (the instructions file and the remembered sign-in), the server writes only what
-you ask it to: downloads, long results and the audit log, each only in a folder you choose.
+A free and powerful MCP server that lets Claude work with Deltek Maconomy: find, read and change
+data in any container. Easy to install in Claude Desktop, with no other software needed.
 
-## Install
+It works through Maconomy's **Containers REST API**: any container, read and write. Claude
+decides which calls to make; what it should know or do on your installation is a file you edit,
+the [instructions file](#instructions). Besides its own folder `~/.maconomymcp` (the instructions
+file and the remembered sign-in), the server writes only what you ask it to: downloads, long
+results and the audit log, each only in a folder you choose.
 
-**Claude Desktop:** download `maconomymcp-<version>.mcpb` from the
-[latest release](https://github.com/biclever/maconomymcp/releases/latest), then in Claude Desktop go to
-Settings → Desktop app → Extensions → Advanced settings → Install extension, choose the file and
-click Install. Claude Desktop runs the server with its own Node.js:
-nothing else to install. The settings it shows are all optional; leave them empty and you sign
-in on a page in your browser.
+## Install (Claude Desktop)
 
-**Other MCP clients** (Claude Code, …) need Node.js 18 or later. Unpack the `.mcpb` (it is a zip
-file) and point the client at `server/index.js`:
+1. Download `maconomymcp-<version>.mcpb` from the
+   [latest release](https://github.com/biclever/maconomymcp/releases/latest).
+2. In Claude Desktop: Settings → Desktop app → Extensions → Advanced settings → Install
+   extension, choose the file and click Install.
+
+The settings it shows are all optional: leave them empty and you sign in on a page in your browser.
+
+## Install (Claude Code and other clients)
+
+These need Node.js 18 or later. Unpack the `.mcpb` (it is a zip file) and point the client at
+`server/index.js`:
 
 ```json
 {
