@@ -20,8 +20,8 @@ const common = {
 
 if (target === "server") {
   rmSync("dist", { recursive: true, force: true });
-  await build({ ...common, entryPoints: ["src/main.ts"], outfile: "dist/server/index.js" });
   const { name, version } = JSON.parse(readFileSync("package.json", "utf8"));
+  await build({ ...common, entryPoints: ["src/main.ts"], outfile: "dist/server/index.js", define: { __VERSION__: JSON.stringify(version) } });
   writeFileSync("dist/package.json", JSON.stringify({ name, version, private: true, type: "module" }, null, 2) + "\n");
 } else if (target === "tests") {
   rmSync("out", { recursive: true, force: true });

@@ -14,7 +14,9 @@ import { serve } from "./tools.js";
 console.log = console.error;
 console.info = console.error;
 
-const VERSION = "1.0.0";
+/** package.json's version, put in by the build (scripts/build.mjs). */
+declare const __VERSION__: string;
+const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
 const log = logger("maconomymcp");
 
 async function main(): Promise<void> {
