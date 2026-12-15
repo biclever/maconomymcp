@@ -113,7 +113,11 @@ All URL shapes are in `ENDPOINTS` in `src/maconomyClient.ts`. If a call fails on
 capture the same operation from the web client (browser dev tools → Network, filter on
 `maconomy-api`) and change the template; `MACONOMY_API_VERSION` sets the media type version. The
 client follows the version: from 6.0 the row position goes in the body and a delete is
-`POST …/{row}/delete`; from 8.0 an init is `…/init` instead of `…/inits`.
+`POST …/{row}/delete`; from 8.0 an init is `…/init` instead of `…/inits`. An action's arguments
+(`{"arguments": …}`, e.g. `emailonaction`) are read only from 6.0 — 5.0 answers "Malformed
+request entity" — so `runAction` sends that one call as 6.0 below it (checked live on 23.0 with
+curl, by the kb-mining session). 6.0 refuses an unknown name in an open's `fields` ("Invalid field
+name"); 5.0 opens anyway, so `openInstance` names such fields itself, from the specification.
 
 Checked live on 5.0 (with the Kotlin server this began as): filters, open/load (key selector
 `data;jobnumber=10250001`, unquoted), update. Not yet checked live: init, create, delete,

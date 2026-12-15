@@ -147,7 +147,7 @@ const ROW_RECORD =
   "The record: 0-based row, the card is 0. In a tree table (isTreeView) its dot index " + 'from the loaded data, e.g. "0.2" for the third child of row 0.';
 
 /** Headers maconomy_request may set; authentication and concurrency stay with the client. */
-export const REQUEST_HEADERS = ["Accept", "Accept-Language", FILE_CALLBACK_HEADER];
+export const REQUEST_HEADERS = ["Accept", "Content-Type", "Accept-Language", FILE_CALLBACK_HEADER];
 
 /** [headers] checked against [REQUEST_HEADERS], keyed by the allowed spelling. */
 export function requestHeaders(headers: JsonObject | undefined): Record<string, string> {
@@ -450,8 +450,10 @@ export function buildTools(session: Session): Tool[] {
       "Opens a container instance — a server-side editing session — and returns its " + "instance_id for the other tools. Close it with maconomy_close_instance when done.",
       async (args) => {
         const container = args.requireString("container");
-        const [id, response] = await (await session.client()).openInstance(container, args.obj("panes"));
-        return render(response, { extra: { instance_id: id, container }, instance: id });
+        const [id, response, unknown] = await (await session.client()).openInstance(container, args.obj("panes"));
+        const extra: Record<string, string> = { instance_id: id, container };
+        if (unknown.length > 0) extra["not in the specification, so not loaded or changeable"] = unknown.join(", ");
+        return render(response, { extra, instance: id });
       },
       schema((s) => {
         s.string("container", "Container name.", true);
@@ -591,6 +593,7 @@ export function buildTools(session: Session): Tool[] {
             action,
             args.strings("accept_warnings"),
             await fileDrops(client, args.strings("files")),
+            args.obj("arguments"),
           ),
           { instance: args.string("instance_id") },
         );
@@ -600,6 +603,11 @@ export function buildTools(session: Session): Tool[] {
         s.string("pane", '"card", "table" or another pane name.', true);
         s.string("row", ROW_RECORD, true);
         s.string("action", 'Action name, with or without the "action:" prefix.', true);
+        s.obj(
+          "arguments",
+          "The action's arguments, for an action that takes them (e.g. emailonaction, Send as Email), " +
+            'sent as {"arguments": …}; this call then uses Containers API version 6.0 or later.',
+        );
         filesProp(s);
         acceptWarnings(s);
       }),
@@ -673,12 +681,13 @@ export function buildTools(session: Session): Tool[] {
         for (const [k, v] of Object.entries(args.obj("params") ?? {})) params[k] = isPrimitive(v) ? content(v)! : toJson(v);
         const headers = requestHeaders(args.obj("headers"));
         const client = await session.client();
-        const { Accept: accept, ...rest } = headers;
+        const { Accept: accept, "Content-Type": contentType, ...rest } = headers;
         return render(
           await client.request(args.requireString("method"), args.requireString("path"), {
             params,
             body: args.get("body"),
             accept: accept ?? client.mediaType,
+            ...(contentType !== undefined ? { contentType } : {}),
             acceptWarnings: args.strings("accept_warnings"),
             fileCallbacks: await fileDrops(client, args.strings("files")),
             headers: rest,
@@ -694,7 +703,8 @@ export function buildTools(session: Session): Tool[] {
         s.boolean("raw", "true → the full response, links included.");
         s.obj(
           "headers",
-          `Extra request headers, only these: ${REQUEST_HEADERS.join(", ")}, e.g. ` + '{"Accept-Language": "da"}. Accept replaces the containers media type.',
+          `Extra request headers, only these: ${REQUEST_HEADERS.join(", ")}, e.g. ` + '{"Accept-Language": "da"}. Accept and Content-Type replace the containers media type, e.g. ' +
+            'a body of an API version above the configured one.',
         );
         filesProp(s);
         acceptWarnings(s);

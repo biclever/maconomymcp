@@ -105,6 +105,9 @@ const log = makeLogger("MaconomyClient");
 export const READ_ONLY_HINT = "Set MACONOMY_READ_ONLY=false in the MCP server configuration to allow changes.";
 
 /** Paths relative to the REST root (…/maconomy-api). */
+/** The containers media type of an action with arguments on a client below 6.0 ([MaconomyClient.runAction]). */
+export const ACTION_ARGUMENTS_MEDIA_TYPE = "application/vnd.deltek.maconomy.containers+json; version=6.0";
+
 export const ENDPOINTS: Record<string, string> = {
   login: "auth/{shortname}/login",
   // The authentication root: a login endpoint in every version, the only one before 2.1.
@@ -280,6 +283,31 @@ export function withAllFields(spec: JsonObject, panes: JsonObject): JsonObject {
     result[name] = { ...(given ?? {}), fields };
   }
   return result;
+}
+
+/**
+ * The fields [panes] names that the panes of [spec] don't have, as "pane.field": Maconomy refuses
+ * them from API version 6.0 ("Invalid field name") and, at least on 5.0, opens the instance anyway.
+ * A pane the specification doesn't have is left to Maconomy.
+ */
+export function unknownFields(spec: JsonObject, panes: JsonObject): string[] {
+  const specPanes = obj(spec, "panes");
+  if (!specPanes) return [];
+  const out: string[] = [];
+  for (const [name, given] of Object.entries(panes)) {
+    const p = Object.entries(specPanes).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1];
+    if (!isObject(p) || !isObject(given)) continue;
+    const f = p.fields;
+    const known = new Set(
+      (isObject(f) ? Object.keys(f) : isArray(f) ? f.map((x) => text(x, "name")).filter((x): x is string => x !== undefined) : []).map((x) => x.toLowerCase()),
+    );
+    if (known.size === 0) continue;
+    for (const x of arr(given, "fields") ?? []) {
+      const field = isPrimitive(x) ? content(x) : undefined;
+      if (field !== undefined && !known.has(field.toLowerCase())) out.push(`${name}.${field}`);
+    }
+  }
+  return out;
 }
 
 function foreignKeyNamed(keys: Json, name: string): JsonObject | undefined {
@@ -894,10 +922,12 @@ export class MaconomyClient {
   /**
    * Opens an instance and returns its id with the response. A data pane that [panes] gives no
    * `fields` for gets all of its fields: Maconomy otherwise returns only the key fields and
-   * refuses updates to any other.
+   * refuses updates to any other. The third value lists the fields of [panes] the specification
+   * doesn't have ([unknownFields]).
    */
-  async openInstance(container: string, panes: JsonObject | undefined): Promise<[string, MaconomyResponse]> {
-    const configured = withAllFields(await this.specificationJson(container), panes ?? {});
+  async openInstance(container: string, panes: JsonObject | undefined): Promise<[string, MaconomyResponse, string[]]> {
+    const spec = await this.specificationJson(container);
+    const configured = withAllFields(spec, panes ?? {});
     const response = await this.request("POST", this.path("instances", { container }), { body: { panes: configured } });
     const id = instanceId(response.body);
     if (id === undefined) throw new MaconomyError(response.status, "the response holds no container instance id", response.body);
@@ -913,7 +943,7 @@ export class MaconomyClient {
     );
     // The URL held no instance id yet, so request() could not store the token.
     if (response.concurrency !== undefined) this.concurrency.set(id, response.concurrency);
-    return [id, response];
+    return [id, response, unknownFields(spec, panes ?? {})];
   }
 
   /** Loads the record selected by [key] (field → value), or the default record when undefined. */
@@ -1010,9 +1040,11 @@ export class MaconomyClient {
   /**
    * Runs an action on a record. `print` is the standard action that makes a PDF of the record (in
    * the response's files); any other is an application action. [files] are the file drop URLs
-   * (see [uploadFile]) of the files the action consumes.
+   * (see [uploadFile]) of the files the action consumes. [args] are the action's arguments, sent
+   * as `{"arguments": …}`: Maconomy reads that body only in API version 6.0 and later (5.0 answers
+   * "Malformed request entity"), so below 6.0 this one call goes as 6.0.
    */
-  runAction(instance: string, pane: string, row: string, action: string, acceptWarnings: string[] = [], files: string[] = []) {
+  runAction(instance: string, pane: string, row: string, action: string, acceptWarnings: string[] = [], files: string[] = [], args?: JsonObject) {
     const container = this.containerOf(instance);
     let p: string;
     if (action.toLowerCase() === "print") {
@@ -1021,7 +1053,10 @@ export class MaconomyClient {
     } else {
       p = this.path("action", { container, instance, pane, row: record(row), action });
     }
-    return this.request("POST", p, { acceptWarnings, fileCallbacks: files });
+    if (args === undefined) return this.request("POST", p, { acceptWarnings, fileCallbacks: files });
+    require(action.toLowerCase() !== "print", "print takes no arguments");
+    const mediaType = this.version >= 6 ? this.mediaType : ACTION_ARGUMENTS_MEDIA_TYPE;
+    return this.request("POST", p, { acceptWarnings, fileCallbacks: files, body: { arguments: args }, contentType: mediaType, accept: mediaType });
   }
 
   /**

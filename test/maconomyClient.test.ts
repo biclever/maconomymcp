@@ -8,6 +8,7 @@ import { ArgumentError } from "../src/errors.js";
 import { NodeHttpTransport } from "../src/http.js";
 import { parseJson, toJson, type JsonObject } from "../src/json.js";
 import {
+  ACTION_ARGUMENTS_MEDIA_TYPE,
   AUTH_MEDIA_TYPE,
   AUTH_ROOT_MEDIA_TYPE,
   CONCURRENCY_HEADER,
@@ -26,6 +27,7 @@ import {
   isMutating,
   normalizeUrl,
   unescapeWarning,
+  unknownFields,
   withAllFields,
 } from "../src/maconomyClient.js";
 import * as SavedFiles from "../src/savedFiles.js";
@@ -455,6 +457,15 @@ describe("MaconomyClient", () => {
     assert.equal(toJson(result), '{"card":{"fields":["jobname"]},"table":{"fields":["taskname"]}}');
   });
 
+  test("fields the specification doesn't have are named", async () => {
+    const spec = parseJson(SPEC) as JsonObject;
+    assert.deepEqual(unknownFields(spec, { Card: { fields: ["JobName", "linenumber"] }, table: { fields: ["taskname"] }, nopane: { fields: ["x"] } }), [
+      "Card.linenumber",
+    ]);
+    const [, , unknown] = await client().openInstance("jobs", { card: { fields: ["jobname", "linenumber"] } });
+    assert.deepEqual(unknown, ["card.linenumber"]);
+  });
+
   test("foreign key search follows the link in the specification", async () => {
     const c = client();
     const [id] = await c.openInstance("c", undefined);
@@ -496,6 +507,22 @@ describe("MaconomyClient", () => {
     assert.equal(action.rawPath, "/maconomy-api/containers/w_23_0/jobs/instances/abc/data/panes/card/0/action;name=importstatement");
     assert.equal(action.headers[FILE_CALLBACK_HEADER], `<${drop}>`);
     assert.notEqual(action.headers[CONCURRENCY_HEADER], undefined);
+  });
+
+  test("an action's arguments go in the body, as API version 6.0 below it", async () => {
+    const c = client();
+    const [id] = await c.openInstance("jobs", undefined);
+    await c.runAction(id, "card", "0", "emailonaction", [], [], { actionname: "submit" });
+    const a = lastSeen();
+    assert.equal(a.rawPath, "/maconomy-api/containers/w_23_0/jobs/instances/abc/data/panes/card/0/action;name=emailonaction");
+    assert.equal(a.body, '{"arguments":{"actionname":"submit"}}');
+    assert.equal(a.headers["Content-Type"], ACTION_ARGUMENTS_MEDIA_TYPE);
+    assert.equal(a.headers.Accept, ACTION_ARGUMENTS_MEDIA_TYPE);
+    assert.notEqual(a.headers[CONCURRENCY_HEADER], undefined);
+
+    await c.runAction(id, "card", "0", "approve");
+    assert.equal(lastSeen().body, "");
+    assert.equal(lastSeen().headers["Content-Type"], undefined);
   });
 
   test("uploading is refused when read-only", async () => {
@@ -603,6 +630,7 @@ describe("MaconomyClient", () => {
   });
 
   test("extra headers are sent and only allowed ones accepted", async () => {
+    assert.deepEqual(requestHeaders({ "content-type": "application/json" }), { "Content-Type": "application/json" });
     const headers = requestHeaders({ "accept-language": "da", Accept: "application/json" });
     assert.deepEqual(headers, { "Accept-Language": "da", Accept: "application/json" });
     assert.throws(() => requestHeaders({ Authorization: "x" }), ArgumentError);
