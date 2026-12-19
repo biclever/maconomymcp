@@ -88,7 +88,7 @@ URL, shortname, user name and password — and, when changes can be allowed ("Re
 whether this session may change data.
 
 **Several systems or users**: the page lists every system you have signed in to there, with its
-user name, the last used first. To switch, ask Claude to switch system (or user), click the one
+user name, the last used first. To switch, ask Claude to "sign in to Maconomy", click the one
 you want and type its password; × removes one from the list. The list — URL, shortname and user
 name, never the password — is kept in `~/.maconomymcp/signin.json`.
 
