@@ -33,3 +33,21 @@ and fill the right entry when the user switches systems.
 - If it proves unreliable: a `SecretStore` on the operating system's credential store (Windows
   through PowerShell, macOS through `security`). The page already supports one, with a "Remember
   the password on this computer" box.
+
+## 3. A default files folder (`~/.maconomymcp/files`)
+
+Downloads, long results and imports would work straight after install, in a new folder that holds
+only what Claude saved or the user put there.
+
+- Pre-fill the extension's "Files folder" setting: `"default": "${HOME}/.maconomymcp/files"` in
+  `manifest.json` (`C:\Users\<you>\.maconomymcp\files` on Windows). Cleared: files off, as now.
+  Other clients: off unless `MACONOMY_FILES_DIR` is set, as now.
+- The server also expands a leading `~` or an unreplaced `${HOME}` in path settings; today it would
+  create a folder with that name.
+- Create the folder at startup, so that there is a place to put files to import; today it is
+  created at the first save.
+- README: files are no longer "only in a folder you choose"; install step 3; results too long for
+  one answer stay in the folder, data of several clients together, and nothing deletes them.
+- To check with a real install: whether Claude Desktop fills in `${HOME}`, whether clearing the
+  field switches files off, and what people updating from 1.2.0 get.
+- Known drawback: macOS hides folders that start with a dot.
