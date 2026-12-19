@@ -18,8 +18,9 @@ results and the audit log, each only in a folder you choose.
 3. Check the settings, now or later under Plugins → Maconomy MCP → Settings. All are optional:
    - to let Claude modify data, switch off **Read-only** (you also tick "Allow changes to data"
      when you sign in);
-   - to import and export files, choose a **Files folder**. Note: Claude can read every file
-     in it;
+   - to import and export files, choose a **Files folder**, e.g. your Downloads folder. Note:
+     Claude can read every file in it, but never overwrites or deletes one. Saved files stay there
+     until you delete them;
    - leave the sign-in settings empty to sign in on a page in your browser.
 
    The other settings are described [below](#settings).

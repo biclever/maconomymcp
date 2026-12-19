@@ -34,20 +34,17 @@ and fill the right entry when the user switches systems.
   through PowerShell, macOS through `security`). The page already supports one, with a "Remember
   the password on this computer" box.
 
-## 3. A default files folder (`~/.maconomymcp/files`)
+## 3. `~` in folder and file settings
 
-Downloads, long results and imports would work straight after install, in a new folder that holds
-only what Claude saved or the user put there.
+Expand a leading `~` in `MACONOMY_FILES_DIR`, `MACONOMY_AUDIT_DIR` and
+`MACONOMY_INSTRUCTIONS_FILE`, for people who write them in a client's configuration. Today the
+server takes it literally and would use a folder named `~`.
 
-- Pre-fill the extension's "Files folder" setting: `"default": "${HOME}/.maconomymcp/files"` in
-  `manifest.json` (`C:\Users\<you>\.maconomymcp\files` on Windows). Cleared: files off, as now.
-  Other clients: off unless `MACONOMY_FILES_DIR` is set, as now.
-- The server also expands a leading `~` or an unreplaced `${HOME}` in path settings; today it would
-  create a folder with that name.
-- Create the folder at startup, so that there is a place to put files to import; today it is
-  created at the first save.
-- README: files are no longer "only in a folder you choose"; install step 3; results too long for
-  one answer stay in the folder, data of several clients together, and nothing deletes them.
-- To check with a real install: whether Claude Desktop fills in `${HOME}`, whether clearing the
-  field switches files off, and what people updating from 1.2.0 get.
-- Known drawback: macOS hides folders that start with a dot.
+# Decided against
+
+- **A default files folder** (`~/.maconomymcp/files`): nobody would look there, so client data
+  would pile up unseen. Users choose the folder, and files stay off until they do. Downloads is a
+  good choice, as people see it and clean it up; it is not pre-filled, because that would open
+  everyone's Downloads to Claude without asking.
+- **A tool that lists the files folder**: with Downloads it would show Claude all the file names
+  there. The user gives the name instead.
