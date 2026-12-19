@@ -623,22 +623,25 @@ export class SignIn {
         return `  <label for="${name}">${esc(f.label)}${optional}</label>\n  <input${attrs}>` + (hint !== undefined ? `\n  <div class="hint"${hintId}>${esc(hint)}</div>` : "");
       })
       .join("\n");
+    const systems = this.systemsHtml(values);
     return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(this.productName)} sign-in</title><style>${STYLE}</style></head>
-<body><main>
+<body><main${systems !== "" ? ' class="wide"' : ""}>
 <h1>Sign in to ${esc(this.systemName)}</h1>
 <p class="sub">For the ${esc(this.productName)} server running on this computer.</p>
 ${error !== undefined ? `<p class="err">${esc(error)}</p>` : ""}
-${this.systemsHtml(values)}<form method="post" autocomplete="off">
+<div class="columns">
+${systems}<form method="post" autocomplete="off">
 ${inputs}
 ${this.rememberHtml(remember ?? saved)}
   <button type="submit">Sign in</button>
 </form>
+</div>
 </main>${saved || fromEnv ? `<script>${SAVED_SCRIPT}</script>` : ""}</body></html>`;
   }
 
-  /** The remembered systems, one click each; [values]: what the sign-in form shows. */
+  /** The remembered systems, one click each, beside the sign-in form; [values]: what the sign-in form shows. */
   private systemsHtml(values: Record<string, string>): string {
     const systems = this.systems();
     if (systems.length === 0) return "";
@@ -655,9 +658,12 @@ ${this.rememberHtml(remember ?? saved)}
         "</div>"
       );
     });
-    return `<form method="post" class="systems">
+    return `<form method="post">
+<h2>Systems</h2>
+<div class="systems">
 ${rows.join("\n")}
   <div class="system"><button class="use" name="use" value="">Another system or user…</button></div>
+</div>
 </form>
 `;
   }
@@ -797,7 +803,12 @@ const STYLE = `
         input:focus { outline:2px solid var(--accent); outline-offset:-1px; border-color:transparent; }
         button { margin-top:22px; width:100%; padding:9px; font:inherit; font-weight:600; color:#fff;
                  background:var(--accent); border:0; border-radius:6px; cursor:pointer; }
-        .systems { max-height:260px; overflow-y:auto; margin:0 0 20px; border:1px solid var(--border); border-radius:6px; }
+        main.wide { max-width:760px; }
+        .wide .columns { display:grid; grid-template-columns:1fr 1fr; gap:28px; align-items:start; }
+        .wide .columns > form { min-width:0; }
+        .wide label:first-child { margin-top:0; }
+        h2 { font-size:13px; font-weight:600; margin:0 0 5px; }
+        .systems { max-height:480px; overflow-y:auto; border:1px solid var(--border); border-radius:6px; }
         .system { display:flex; }
         .system + .system { border-top:1px solid var(--border); }
         .system button { margin:0; background:transparent; color:inherit; font-weight:400; border-radius:0; }
@@ -807,6 +818,10 @@ const STYLE = `
         .system .use[aria-current] { font-weight:600; box-shadow:inset 3px 0 var(--accent); }
         .system .use span { display:block; color:var(--muted); font-size:12px; font-weight:400; }
         .system .remove { width:36px; padding:0; color:var(--muted); }
+        @media (max-width: 680px) {
+          main.wide { max-width:380px; }
+          .wide .columns { grid-template-columns:minmax(0, 1fr); gap:20px; }
+          .systems { max-height:200px; } }
         .err { margin:0 0 6px; padding:9px 11px; border-radius:6px; background:var(--err-bg);
                color:var(--err-fg); font-size:13px; }
         .hint { color:var(--muted); font-size:12px; margin-top:4px; }
