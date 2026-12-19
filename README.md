@@ -1,7 +1,7 @@
 # Maconomy MCP
 
-A free and powerful MCP server that lets Claude work with Deltek Maconomy: find, read and change
-data in any container. Easy to install in Claude Desktop, with no other software needed.
+A free MCP server that lets Claude work directly with Deltek Maconomy: find, read and modify data
+in any container. Easy to install in Claude Desktop, with no additional software required.
 
 It works through Maconomy's **Containers REST API**: any container, read and write. Claude
 decides which calls to make; what it should know or do on your installation is a file you edit,
