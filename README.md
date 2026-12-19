@@ -15,8 +15,14 @@ results and the audit log, each only in a folder you choose.
    [latest release](https://github.com/biclever/maconomymcp/releases/latest).
 2. In Claude Desktop: Settings → Desktop app → Extensions → Advanced settings → Install
    extension, choose the file and click Install.
+3. Check the settings, now or later under Plugins → Maconomy MCP → Settings. All are optional:
+   - to let Claude modify data, switch off **Read-only** (you also tick "Allow changes to data"
+     when you sign in);
+   - to import and export files, choose a **Files folder**. Note: Claude can read every file
+     in it;
+   - leave the sign-in settings empty to sign in on a page in your browser.
 
-The settings it shows are all optional: leave them empty and you sign in on a page in your browser.
+   The other settings are described [below](#settings).
 
 ## Install (Claude Code and other clients)
 
