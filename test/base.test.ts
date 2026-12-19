@@ -287,6 +287,57 @@ describe("SignIn", () => {
     assert.ok(!page.includes("Saved on this computer"));
   });
 
+  const saved = () => JSON.parse(readFileSync(remembered(), "utf8")).systems;
+  const sys = (url: string, user: string) => ({ url, user, company: "" });
+  const id = (url: string, user: string) => JSON.stringify([url, user, ""]);
+
+  test("every system and user signed in to is remembered, the last used first", async () => {
+    writeFileSync(remembered(), '{"url":"https://a","user":"me"}'); // the format up to 1.1.2
+    for (const [url, user] of [["https://b", "me"], ["https://a", "you"], ["https://a", "me"]]) {
+      await post((await signIn().awaitSignIn(0))!, { f0: url, f1: user, f2: "pw" });
+    }
+    assert.deepEqual(saved(), [sys("https://a", "me"), sys("https://a", "you"), sys("https://b", "me")]);
+  });
+
+  test("a system is picked and removed on the page, without signing in", async () => {
+    writeFileSync(remembered(), JSON.stringify({ systems: [sys("https://a", "me"), sys("https://b", 'y"<ou')] }));
+    const url = (await signIn().awaitSignIn(0))!;
+    const first = (await get(url)).body;
+    assert.ok(first.includes('value="https://a"'));
+    assert.ok(first.includes("https://b | y&quot;&lt;ou"));
+
+    const picked = (await post(url, { use: id("https://b", 'y"<ou') })).body;
+    assert.ok(picked.includes('value="https://b"'));
+    assert.ok(picked.includes('value="y&quot;&lt;ou"'));
+    const blank = (await post(url, { use: "" })).body;
+    assert.ok(!blank.includes('value="https://a"') && !blank.includes('value="https://b"'));
+
+    const removed = (await post(url, { remove: id("https://a", "me") })).body;
+    assert.ok(removed.includes('value="https://b"'));
+    assert.deepEqual(saved(), [sys("https://b", 'y"<ou')]);
+    assert.equal(logons.length, 0);
+  });
+
+  test("the env password is never sent to another system or user", async () => {
+    writeFileSync(remembered(), JSON.stringify({ systems: [sys("https://other", "you")] }));
+    const s = signIn({ env: { T_URL: "https://sys", T_USER: "me", T_PASSWORD: "envpw" } });
+    const url = (await s.awaitSignIn(0))!;
+    const page = (await get(url)).body;
+    assert.ok(page.includes('value="https://sys"') && page.includes("Set in the server configuration"));
+    assert.ok(page.includes("data-saved=") && page.includes("<script>"));
+
+    const other = (await post(url, { use: id("https://other", "you") })).body;
+    assert.ok(!other.includes("Set in the server configuration"));
+    assert.ok((await post(url, { f0: "https://other", f1: "you", f2: "" })).body.includes("Password is required."));
+    assert.equal(logons.length, 0);
+
+    // The configured system is in the list too, with its password, but can't be removed.
+    assert.ok(!other.includes(`name="remove" value="${id("https://sys", "me").replace(/"/g, "&quot;")}"`));
+    assert.ok((await post(url, { use: id("https://sys", "me") })).body.includes("Set in the server configuration"));
+    await post(url, { f0: "https://sys", f1: "me", f2: "" });
+    assert.equal(logons[0].password, "envpw");
+  });
+
   test("an env password is not copied into the store", async () => {
     const url = (await signIn({ env: { T_PASSWORD: "envpw" } }).awaitSignIn(0))!;
     await post(url, { f0: "https://sys", f1: "me", f2: "", remember: "1" });

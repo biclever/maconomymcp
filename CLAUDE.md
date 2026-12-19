@@ -39,6 +39,10 @@ Claude Code's `.mcp.json`. `LOG_LEVEL=debug` logs failed calls to stderr (withou
   the page has no "remember the password" box. In the extension the Password setting is
   `sensitive`, which Claude Desktop keeps in the OS credential store. A native keyring module
   would bring back per-platform builds.
+- **`signin.json`** is `{"systems": [{url, shortname, username}, …]}`, the last used first; up to
+  1.1.2 it was one such object, which is still read. The page's list is plain submit buttons in a
+  form of its own (`use`, `remove`), rendered by the server, so it needs no script. The env
+  password goes only to the system and user the env vars name (`matchesEnv`).
 - **The instructions file** is `~/.maconomymcp/INSTRUCTIONS.md` (`HOME_DIR`, beside
   `signin.json`), or the file `MACONOMY_INSTRUCTIONS_FILE` names. Not the extension's folder:
   Claude Desktop replaces that on update. The server creates the home one when missing, with the

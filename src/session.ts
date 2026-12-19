@@ -151,6 +151,7 @@ export class Session {
       systemName: "Maconomy",
       fields,
       rememberFile: signInOptions.rememberFile ?? join(HOME_DIR, "signin.json"),
+      describeSystem: (v) => [`${v.username} @ ${v.shortname}`, v.url.replace(/^https?:\/\//i, "").replace(/\/maconomy-api$/i, "")],
       rememberEnvVar: "MACONOMY_REMEMBER_PASSWORD",
       silentSavedSignIn: false,
       env: signInOptions.env,

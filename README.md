@@ -85,10 +85,15 @@ field it concerns.
 The assistant signs in first (`sign_in`), after every start; it gets the guide with it. Unless
 the settings hold everything, the server opens a sign-in page in your browser: system
 URL, shortname, user name and password — and, when changes can be allowed ("Read-only" off),
-whether this session may change data. The page remembers the URL, shortname and user name (never
-the password) in `~/.maconomymcp/signin.json`.
+whether this session may change data.
 
-Settings override the page. When the URL, shortname, user name and password are all set, no page
+**Several systems or users**: the page lists every system you have signed in to there, with its
+user name, the last used first. To switch, ask Claude to switch system (or user), click the one
+you want and type its password; × removes one from the list. The list — URL, shortname and user
+name, never the password — is kept in `~/.maconomymcp/signin.json`.
+
+The page opens with the system in the settings, when they name one. A password in the settings is
+used only for that system and user, not for others you pick. When the URL, shortname, user name and password are all set, no page
 is shown. In Claude Desktop the password setting is kept in your system's credential store
 (Windows Credential Manager, macOS Keychain), never in a file.
 
